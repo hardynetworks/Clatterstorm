@@ -1,7 +1,7 @@
 import { Room, updateLobby, type AuthContext, type Client } from '@colyseus/core';
 import {
-  Bot, CHECK_EVERY, COLORS, MAPS, MAX_PLAYERS, STEP, Sim, TOWERS, apply, botKit, check, cleanLoad, cleanOrder, cleanSettings, dump, levelOf, mapIndex, openTowers, summary, unlocked,
-  type Load, type Order, type Settings,
+  Bot, CHECK_EVERY, COLORS, MAPS, MAX_PLAYERS, STEP, Sim, TOWERS, apply, botKit, check, cleanLoad, cleanOrder, cleanSettings, dump, levelOf, mapIndex, openTowers, summary, tallyGain, unlocked,
+  type Load, type Order, type Settings, type Tally,
 } from '@clatterstorm/rules';
 import { randomInt, randomUUID } from 'node:crypto';
 import { verifyPlayerToken, type Player } from '../auth.js';
@@ -21,7 +21,7 @@ const AUTO_GAP = 3;
 
 interface Seat { id: string; name: string; color: string; load: Load; ready: boolean; sessionId: string | null; connected: boolean }
 /** One place in the battle, in the engine's order. id is null while the computer has it. */
-interface Crew { id: string | null; name: string; color: string; load: Load; bot: Bot; awayAt: number; left: boolean; since: { waves: number; kills: number; damage: number }; waves: number }
+interface Crew { id: string | null; name: string; color: string; load: Load; bot: Bot; awayAt: number; left: boolean; since: { waves: number; kills: number; damage: number }; waves: number; /** Kills and damage already saved to the player's own record. */ saved: Tally }
 interface ChatLine { at: number; id: string; name: string; text: string; spectator?: boolean; sys?: boolean }
 type Status = 'waiting' | 'playing' | 'over';
 
@@ -107,12 +107,18 @@ export class BattleRoom extends Room {
     const load = cleanLoad(o?.load, unlocked(progress.get(player.id))), seat: Seat = { id: player.id, name, color: COLORS.find(c => !this.seats.some(s => s.color === c)) ?? COLORS[0], load, ready: false, sessionId: client.sessionId, connected: true }, c = this.free(player.id);
     this.seats.push(seat); if (!this.seats.some(s => s.id === this.hostId)) this.hostId = player.id;
     if (c && this.sim) {
-      const i = this.crew.indexOf(c), was = c.name; if (c.id !== player.id) c.since = this.count(i);
+      const i = this.crew.indexOf(c), was = c.name; if (c.id !== player.id) c.since = this.count(i); c.saved = this.tally(i);
       Object.assign(c, { id: player.id, name, awayAt: 0, left: false, waves: c.id === player.id ? c.waves : 0 }); seat.color = c.color; if (!this.sim.pl[i].hero) c.load = load; else c.load = { ...load, commander: c.load.commander };
       this.log(['who', i, name, c.load.commander]); this.kits(); this.system(was === name ? `${name} is back.` : `${name} takes over from ${was}.`);
     } else this.system(`${name} joined.`);
   }
   private count(i: number) { const p = this.sim!.pl[i]; return { waves: 0, kills: p.kills, damage: p.dealt }; }
+  private tally(i: number) { return structuredClone(this.sim!.pl[i].tally); }
+  /** Save what each player's towers did since last time. Work the computer did in an empty seat counts for nobody. */
+  private bank() {
+    if (!this.sim) return; const here = new Set(this.people().map(x => x.c));
+    this.crew.forEach((c, i) => { const now = this.tally(i), gain = tallyGain(now, c.saved); c.saved = now; if (here.has(c) && Object.keys(gain).length) this.earn(c, () => progress.fought(c.id!, c.name, gain)); });
+  }
   private back(s: Seat) { const c = this.crew.find(q => q.id === s.id); if (c) { c.awayAt = 0; c.left = false; } }
 
   async onLeave(client: Client, consented: boolean) {
@@ -134,7 +140,7 @@ export class BattleRoom extends Room {
     this.drop(seat, mid() ? 'left. The computer looks after their towers.' : 'left.');
   }
   private drop(seat: Seat, why: string) {
-    this.seats = this.seats.filter(s => s !== seat); const c = this.crew.find(q => q.id === seat.id); if (c) { c.left = true; c.awayAt = 1; }
+    this.bank(); this.seats = this.seats.filter(s => s !== seat); const c = this.crew.find(q => q.id === seat.id); if (c) { c.left = true; c.awayAt = 1; }
     this.system(`${seat.name} ${why}`); this.passHost(); if (!this.seats.length && this.status !== 'waiting') this.toLobby(); else { this.fillFree(); this.push(); }
   }
   /** People who came to play but found no seat get one as soon as one opens. */
@@ -173,7 +179,7 @@ export class BattleRoom extends Room {
     const people = this.seats, bots = Math.min(s.bots, MAX_PLAYERS - people.length), free = COLORS.filter(c => !people.some(p => p.color === c));
     const list = [...people.map(p => ({ id: p.id as string | null, name: p.name, color: p.color, load: p.load })), ...Array.from({ length: bots }, (_, i) => ({ id: null, name: BOT_NAMES[i], color: free[i], load: { commander: BOT_HEROES[i], skin: 'white' } }))];
     const o = { map: mapIndex(s.map), level: s.level, areas: s.areas, wallet: s.wallet, seed: randomInt(1, 1e9), players: list.map(p => ({ name: p.name, commander: p.load.commander })) };
-    this.opts = o; const sim = this.sim = new Sim(o); this.crew = list.map((p, i) => ({ ...p, load: { ...p.load }, bot: new Bot(sim, i, m => this.take(m)), awayAt: 0, left: false, since: { waves: 0, kills: 0, damage: 0 }, waves: 0 }));
+    this.opts = o; const sim = this.sim = new Sim(o); this.crew = list.map((p, i) => ({ ...p, load: { ...p.load }, bot: new Bot(sim, i, m => this.take(m)), awayAt: 0, left: false, since: { waves: 0, kills: 0, damage: 0 }, waves: 0, saved: {} }));
     this.kits(); this.battleNo++; this.n = this.seq = 0; this.crewKills = 0; this.orders = []; this.checks = []; this.owed = 0; this.speed = 1; this.paused = false; this.autoIn = 0; this.matchId = randomUUID(); this.startedAt = Date.now(); this.run = 'main'; this.status = 'playing'; this.push();
     this.lastRun = performance.now(); this.setSimulationInterval(() => this.tick(), 50);
   }
@@ -211,7 +217,7 @@ export class BattleRoom extends Room {
   private people() { return this.crew.map((c, i) => ({ c, p: this.sim!.pl[i] })).filter(x => x.c.id && !x.c.left && !(x.c.awayAt && Date.now() - x.c.awayAt > config.helpAfterMs)); }
   /** Everyone at the table helped scrap those machines, so everyone gets the crew's count. */
   private held() {
-    const sim = this.sim!, k = sim.kills - this.crewKills; this.crewKills = sim.kills; this.autoIn = AUTO_GAP;
+    const sim = this.sim!, k = sim.kills - this.crewKills; this.crewKills = sim.kills; this.autoIn = AUTO_GAP; this.bank();
     for (const { c } of this.people()) { c.waves++; this.earn(c, () => progress.held(c.id!, c.name, sim.wave, this.settings.level, k)); } this.kits(); void this.publishMeta();
   }
   /** Save progress and tell the player about anything new. */
@@ -221,7 +227,7 @@ export class BattleRoom extends Room {
   }
 
   private ended(won: boolean) {
-    const s = this.settings, main = this.run === 'main', kills = this.sim!.kills - this.crewKills; this.status = 'over'; this.flush();
+    const s = this.settings, main = this.run === 'main', kills = this.sim!.kills - this.crewKills; this.status = 'over'; this.flush(); this.bank();
     if (main) for (const { c } of this.people()) this.earn(c, () => progress.ended(c.id!, c.name, { won, map: s.map, level: s.level, kills }));
     this.report1(won || !main, won ? 'won' : 'core lost'); this.push();
   }
@@ -231,7 +237,7 @@ export class BattleRoom extends Room {
     void outbox.enqueue(buildResult({ matchId: this.matchId, game: config.gameId, settings: this.settings, startedAt: this.startedAt, sim, crew, endless, won, reason })).catch(err => console.error('[outbox] enqueue failed', err));
   }
   /** Leaving a battle before it ends records nothing with the launcher, except an endless run that got somewhere. */
-  private closeRun(reason: string) { if (this.run === 'endless' && this.sim && this.crew.some(c => c.waves > 0)) this.report1(true, reason); this.run = 'done'; this.crewKills = 0; }
+  private closeRun(reason: string) { this.bank(); if (this.run === 'endless' && this.sim && this.crew.some(c => c.waves > 0)) this.report1(true, reason); this.run = 'done'; this.crewKills = 0; }
 
   private endless() {
     if (this.status !== 'over' || this.sim?.over !== 'won') return; if (this.take(['endless', 0])) return;

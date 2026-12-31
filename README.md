@@ -15,6 +15,8 @@ enemies, maps, art and sounds.
   machines and wins give XP, also in a lost battle. Each level gives one point, and a point opens any tower, in any
   order, even in the middle of a battle. Points can't be taken back. Maps and commanders open by level, and a map is open
   to the whole crew if one of them has it. Computer teammates have about as many towers as the furthest player.
+* **Kills and damage** are counted for each tower, each player and each kind of tower: on the tower itself, in Crew stats
+  and the results, and for good on the family board. What the computer does in an empty seat counts for nobody.
 * Mouse and keyboard, or touch. Friends can watch (`#watch=`), a TV can show the battle (`#tv=1`), and a dropped
   player's seat is kept for 5 minutes.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Bot, Follower, STEP, CHECK_EVERY, LOOKS, MAPS, ORDER, Path, ROAD, STARTERS, Sim, TOP, TOWERS, apply, botKit, check, cleanLoad, cleanOrder, cleanSettings, dump, freshProgress, levelOf, load, mapIndex, openTowers, points, unlocked, upgradeProgress, whyNot, xpFor } from '../src/index.js';
+import { Bot, Follower, STEP, CHECK_EVERY, LOOKS, MAPS, ORDER, Path, ROAD, STARTERS, Sim, TOP, TOWERS, apply, botKit, check, cleanLoad, cleanOrder, cleanSettings, dump, freshProgress, levelOf, load, mapIndex, openTowers, points, unlocked, tallyGain, upgradeProgress, whyNot, xpFor } from '../src/index.js';
 
 const crew = n => ['vesper', 'odette', 'brick', 'vesper'].slice(0, n).map((commander, i) => ({ name: `P${i}`, commander }));
 /** A server in a box: runs bots, numbers their orders, and hands messages to followers. */
@@ -15,6 +15,11 @@ describe('the battle', () => {
   it('lets one branch go all the way and stops the other at two', () => { const s = new Sim({ players: crew(1) }); s.pl[0].credits = 1e6; expect(apply(s, ['place', 0, 'pulse', -12, 0.5])).toBeNull(); const id = s.towers[0].id; for (let i = 0; i < 4; i++) expect(apply(s, ['up', 0, id, 0])).toBeNull(); expect(apply(s, ['up', 0, id, 0])).toBe('Fully upgraded'); apply(s, ['up', 0, id, 1]); apply(s, ['up', 0, id, 1]); expect(apply(s, ['up', 0, id, 1])).toBe('Other branch chosen'); });
   it('keeps kinetic off plating and energy off prisms, and veils need a tower that sees them', () => { const s = new Sim({ players: crew(1) }); const h = s.spawn('husk', 0, 5), p = s.spawn('prism', 0, 5), v = s.spawn('veil', 0, 5); expect(s.hurt(h, 5, 'kinetic')).toBe(0); expect(s.hurt(h, 5, 'blast')).toBe(5); expect(s.hurt(p, 5, 'energy')).toBe(0); expect(s.hurt(p, 5, 'rail')).toBe(5); const t = { x: v.x, z: v.z, target: 'first', s: { kind: 'rail' }, seen: false }; s.foes = [v]; expect(s.pick(t, 5)).toBeNull(); expect(s.pick({ ...t, seen: true }, 5)).toBe(v); });
   it('sells for 75%, only to the owner, and gifts move credits', () => { const s = new Sim({ players: crew(2) }); const c = s.pl[0].credits; apply(s, ['place', 0, 'pulse', -12, 0.5]); expect(apply(s, ['sell', 1, s.towers[0].id])).toBe('Not your tower'); apply(s, ['sell', 0, s.towers[0].id]); expect(s.pl[0].credits).toBe(c - TOWERS.pulse.cost * 0.25); const d = s.pl[1].credits; expect(apply(s, ['gift', 0, 1, 100])).toBeNull(); expect(s.pl[1].credits).toBe(d + 100); });
+  it('counts kills and damage by kind of tower, also after the tower is sold', () => {
+    const h = new Host({ level: 'easy', players: crew(3) }); for (let i = 0; i < 60 * 150; i++) h.step(); const s = h.sim, p = s.pl[0], t = s.towers.find(q => q.p === 0), before = JSON.stringify(p.tally); s.sell(0, t.id); expect(JSON.stringify(p.tally)).toBe(before); expect(s.kills).toBeGreaterThan(20);
+    for (const q of s.pl) { const l = Object.values(q.tally); expect(l.reduce((n, v) => n + v[0], 0)).toBe(q.kills); expect(l.reduce((n, v) => n + v[1], 0)).toBeCloseTo(q.dealt, 3); }
+    expect(tallyGain({ pulse: [5, 60, 2], cryo: [0, 3, 1] }, { pulse: [2, 10, 2], cryo: [0, 3, 1] })).toEqual({ pulse: [3, 50, 0] });
+  });
   it('ends when the core falls, and can go on after a win', () => { const s = new Sim({ level: 'last', players: crew(1) }); s.start(); for (let i = 0; i < 60 * 90 && !s.over; i++) s.step(STEP); expect(s.over).toBe('lost'); const w = new Sim({ level: 'easy', players: crew(1) }); w.wave = 19; w.start(); w.queue = []; w.step(STEP); expect(w.over).toBe('won'); expect(apply(w, ['endless', 0])).toBeNull(); expect(w.start()).toBe(true); expect(w.wave).toBe(21); });
 });
 
