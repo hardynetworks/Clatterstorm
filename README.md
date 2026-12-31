@@ -4,14 +4,17 @@ A 3D co-op tower defense for up to 4, played in the browser with real people, vo
 on your power core and the crew builds towers to stop them. It is an original game with its own name, commanders,
 enemies, maps, art and sounds.
 
-* **Towers**: 8 kinds, each with two upgrade branches. One branch can go all the way, the other stops halfway.
+* **Towers**: 20 kinds, each with two upgrade branches. One branch can go all the way, the other stops halfway.
 * **Commanders**: three, each with two abilities. The crew also shares a Surge.
-* **Maps and difficulty**: Skyport Nine, The Glasshouse and Ember Works, on Recruit, Veteran, Elite or Last stand
-  (20 to 40 waves), then endless.
+* **Maps and difficulty**: 17 maps from easy to hard, on Recruit, Veteran, Elite or Last stand (20 to 40 waves), then
+  endless.
 * **Lobby**: the host picks the map, difficulty, own or shared credits, and build anywhere or in your own section.
   Computer teammates fill empty places, and give theirs up when a person joins.
 * **Cameras**: a card at each seat around the deck, a side strip, both, or off.
-* **Unlocks**: every tower is open from the start. Commanders, maps and tower looks are earned by playing.
+* **XP and unlocks**: everyone starts with three towers (Pulse Turret, Cryo Vent, Anvil Mortar). Waves, scrapped
+  machines and wins give XP, also in a lost battle. Each level gives one point, and a point opens any tower, in any
+  order, even in the middle of a battle. Points can't be taken back. Maps and commanders open by level, and a map is open
+  to the whole crew if one of them has it. Computer teammates have about as many towers as the furthest player.
 * Mouse and keyboard, or touch. Friends can watch (`#watch=`), a TV can show the battle (`#tv=1`), and a dropped
   player's seat is kept for 5 minutes.
 
@@ -19,9 +22,9 @@ enemies, maps, art and sounds.
 
 | Package | What |
 | --- | --- |
-| `packages/rules` | The battle engine in plain JS, with no drawing: towers, enemies, waves, computer teammates, unlocks. The server and every page run the same code. |
-| `packages/server` | Colyseus server: lobbies, battles, saved unlocks, signed results to the launcher, voice tokens. Also serves the built page. |
-| `packages/client` | Vite + three.js page: lobby, battle, results, unlocks, family board. |
+| `packages/rules` | The battle engine in plain JS, with no drawing: towers, enemies, waves, computer teammates, levels and unlocks (`room.js`). The server and every page run the same code. |
+| `packages/server` | Colyseus server: lobbies, battles, saved XP and unlocks, signed results to the launcher, voice tokens. Also serves the built page. |
+| `packages/client` | Vite + three.js page: home, lobby, battle, results, towers, maps, commanders, family board. |
 | `packages/launcher-mock` | A small dev launcher (sign-in, settings) for local play. |
 
 ## How online play works
@@ -45,5 +48,8 @@ npm run build
 ```
 
 `GAME_SPEED=12` on the server runs battles twelve times faster, for tests.
+
+Player progress is in `DATA_DIR/progress.json`. Saves from before levels existed are turned into XP the first time they
+are read, and keep every map and commander they had already opened.
 
 Docker: `docker build -f deploy/Dockerfile --build-arg VITE_BASE=/play/clatterstorm/ .`

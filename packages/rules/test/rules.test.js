@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Bot, EXTRAS, Follower, STEP, CHECK_EVERY, Sim, TOWERS, apply, check, cleanLoad, cleanOrder, cleanSettings, dump, freshProgress, load, unlocked } from '../src/index.js';
+import { Bot, Follower, STEP, CHECK_EVERY, LOOKS, MAPS, ORDER, Path, ROAD, STARTERS, Sim, TOP, TOWERS, apply, botKit, check, cleanLoad, cleanOrder, cleanSettings, dump, freshProgress, levelOf, load, mapIndex, openTowers, points, unlocked, upgradeProgress, whyNot, xpFor } from '../src/index.js';
 
 const crew = n => ['vesper', 'odette', 'brick', 'vesper'].slice(0, n).map((commander, i) => ({ name: `P${i}`, commander }));
 /** A server in a box: runs bots, numbers their orders, and hands messages to followers. */
@@ -19,18 +19,30 @@ describe('the battle', () => {
 });
 
 describe('keeping pages in step', () => {
-  for (const o of [{ map: 0, level: 'easy', players: crew(3) }, { map: 2, level: 'normal', wallet: 'shared', players: crew(4) }]) it(`a page follows a whole game from orders alone (map ${o.map})`, () => {
-    const h = new Host(o), f = new Follower(o, () => {}); f.sync(h.full()); const late = new Follower(o, () => {}); let bad = 0; f.ask = () => bad++; late.ask = () => bad++;
+  for (const o of [{ map: 0, level: 'easy', players: crew(3) }, { map: mapIndex('ember'), level: 'normal', wallet: 'shared', players: crew(4) }, { map: mapIndex('hollow'), level: 'easy', players: crew(4), kit: ['mine', 'nano', 'tar', 'well', 'silo'] }, { map: mapIndex('ring'), level: 'easy', players: crew(4), kit: ['orbit', 'helio', 'magnet', 'echo', 'kestrel', 'saw'] }]) it(`a page follows a whole game from orders alone (map ${o.map})`, () => {
+    const h = new Host(o), all = o.kit; if (all) { h.sim.pl.forEach(p => { p.credits += 9000; }); h.bots.forEach(b => { b.only = all.concat('pulse'); b.n = 5; }); } const f = new Follower(o, () => {}); f.sync(h.full()); const late = new Follower(o, () => {}); let bad = 0; f.ask = () => bad++; late.ask = () => bad++;
     for (let i = 0; i < 60 * 60 * 9 && !h.sim.over; i++) { h.step(); if (i === 12345) late.sync(h.full()); if (i % 3 === 0) { const m = h.msg(); f.feed(m); f.frame(3 / 60); if (late.ready) { late.feed(m); late.frame(3 / 60); } } f.sim.ev = []; late.sim.ev = []; }
     const m = h.msg(); for (const q of [f, late]) { q.feed(m); for (let i = 0; i < 200; i++) q.frame(0.05); } expect(h.sim.wave).toBeGreaterThan(5); expect(f.n).toBe(h.n); expect(check(f.sim)).toEqual(check(h.sim)); expect(check(late.sim)).toEqual(check(h.sim)); expect(bad).toBe(0);
   }, 60000);
   it('notices when it is wrong and puts itself right, keeping the same tower objects', () => {
     const o = { players: crew(2) }, h = new Host(o); let asks = 0; const f = new Follower(o, () => { asks++; }); f.sync(h.full()); for (let i = 0; i < 3000; i++) { h.step(); f.feed(h.msg()); f.frame(1 / 60); } expect(asks).toBe(0); const t = f.sim.towers[0]; expect(t).toBeTruthy(); f.sim.pl[0].credits += 500; for (let i = 0; i < 400; i++) { h.step(); f.feed(h.msg()); f.frame(1 / 60); } expect(asks).toBeGreaterThan(0); f.sync(h.full()); expect(f.sim.towers[0]).toBe(t); expect(check(f.sim)).toEqual(check(h.sim));
   });
-  it('saves and loads every moving part', () => { const h = new Host({ map: 1, players: crew(4) }); for (let i = 0; i < 9000; i++) h.step(); const c = new Sim(h.o); load(c, dump(h.sim)); expect(dump(c)).toEqual(dump(h.sim)); });
+  it('saves and loads every moving part', () => {
+    const h = new Host({ map: mapIndex('glasshouse'), players: crew(4) }); h.sim.pl.forEach(p => { p.credits = 1e5; }); h.bots.forEach((b, i) => { b.only = ['pulse', ...ORDER.slice(3 + i * 4, 8 + i * 4)]; }); const saw = { pools: 0, mines: 0, nano: 0 };
+    for (let i = 0; i < 9000; i++) { h.step(); saw.pools += h.sim.pools.length; saw.mines += h.sim.mines.length; if (i % 500 === 0) { const c = new Sim(h.o); load(c, dump(h.sim)); expect(dump(c)).toEqual(dump(h.sim)); saw.nano += h.sim.foes.filter(e => e.nanoBy).length; for (let k = 0; k < 40; k++) { c.step(STEP); } } }
+    expect(saw.pools).toBeGreaterThan(0); expect(saw.mines).toBeGreaterThan(0); const t = h.sim.towers.find(q => h.sim.mines.some(m => m.by === q)); if (t) { apply(h.sim, ['sell', t.p, t.id]); const c = new Sim(h.o); load(c, dump(h.sim)); expect(dump(c)).toEqual(dump(h.sim)); }
+  });
 });
 
 describe('orders and settings', () => {
   it('throws out nonsense', () => { for (const m of [null, 'x', ['place', 0, 'pulse', NaN, 1], ['place', 'constructor', 1, 1], ['place', '__proto__', 1, 1], ['up', -1, 0], ['up', 1, 5], ['gift', 0], ['gift', 9], ['who', 'me'], ['endless'], ['aim', 1, 'moon']]) expect(cleanOrder(0, m)).toBeNull(); expect(cleanOrder(2, ['place', 'pulse', 1.23456, 2])).toEqual(['place', 2, 'pulse', 1.23, 2]); expect(cleanSettings({ map: 'nope', level: '__proto__', bots: 99 })).toMatchObject({ map: 'skyport', level: 'easy', bots: 0 }); });
-  it('opens extras as they are earned', () => { const p = freshProgress(); expect([...unlocked(p)]).toEqual(['vesper', 'skyport', 'white']); expect(cleanLoad({ commander: 'brick', skin: 'gold' }, unlocked(p))).toEqual({ commander: 'vesper', skin: 'white' }); Object.assign(p, { waves: 200, kills: 9999, best: 60, won: { skyport: 3, glasshouse: 1 } }); expect(unlocked(p).size).toBe(EXTRAS.length + 3); });
+  it('starts with three towers and opens any other with a point', () => {
+    const p = freshProgress(); expect(openTowers(p)).toEqual(['pulse', 'cryo', 'mortar']); expect(points(p)).toBe(0); expect(whyNot(p, 'orbit')).toBe('You need a point'); expect([...unlocked(p)].sort()).toEqual(['canyon', 'pier', 'skyport', 'vesper', 'white']);
+    p.xp = xpFor(2); expect(points(p)).toBe(1); expect(whyNot(p, 'orbit')).toBeNull(); p.got.push('orbit'); expect(openTowers(p)).toContain('orbit'); expect(points(p)).toBe(0); expect(whyNot(p, 'pulse')).toBe('That tower is already open'); expect(whyNot(p, '__proto__')).toBe('No such tower'); expect(unlocked(p).has('farm')).toBe(true); expect(unlocked(p).has('orbit')).toBe(false);
+    p.xp = xpFor(40); expect(points(p)).toBe(ORDER.length - STARTERS - 1); expect(TOP).toBe(18); expect(levelOf(xpFor(7) - 1)).toBe(6);
+  });
+  it('opens commanders and maps by level, and looks as they are earned', () => { const p = freshProgress(); expect(cleanLoad({ commander: 'brick', skin: 'gold' }, unlocked(p))).toEqual({ commander: 'vesper', skin: 'white' }); Object.assign(p, { xp: 1e6, waves: 200, kills: 9999, best: 60, won: { skyport: 3 } }); expect(unlocked(p).size).toBe(MAPS.length + 3 + LOOKS.length + 1); });
+  it('keeps what players had before levels existed', () => { const p = upgradeProgress({ waves: 35, kills: 5, games: 2, wins: 1, best: 20, won: { skyport: 1 } }); expect(p.xp).toBe(1350); expect(points(p)).toBeGreaterThan(0); for (const id of ['brick', 'odette', 'glasshouse']) expect(unlocked(p).has(id)).toBe(true); expect(upgradeProgress(p)).toEqual(p); expect(upgradeProgress(null)).toEqual(freshProgress()); });
+  it('gives each computer teammate a different set of towers', () => { expect(botKit(0, 1)).toEqual(ORDER.slice(0, 3)); expect(new Set(botKit(17, 2)).size).toBe(20); expect(botKit(5, 1)).not.toEqual(botKit(5, 2)); });
+  it('has 17 maps whose roads fit, with high ground clear of the road', () => { expect(MAPS.length).toBe(17); expect(new Set(MAPS.map(m => m.id)).size).toBe(17); for (const m of MAPS) { const ends = m.paths.map(q => q.at(-1).join()); expect(new Set(ends).size, m.id).toBe(1); for (const q of m.paths) for (const d of m.decks) expect(new Path(q).near(d[0], d[1]), m.id).toBeGreaterThan(ROAD); } });
 });

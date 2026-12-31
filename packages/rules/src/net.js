@@ -28,20 +28,21 @@ export function apply(s, [k, p, a, b, c]) {
 
 /* ------------------------------------------------ the whole state, as plain data */
 const TOP = ['core', 'wave', 'on', 'waveT', 'queue', 'time', 'id', 'surge', 'surgeT', 'over', 'block', 'kills', 'blackout', 'endless', 'seed'];
-const T = ({ s: _s, ...t }) => t, F = ({ F: _f, burnBy, va: _v, ...e }) => ({ ...e, burnBy: burnBy?.id || 0 });
+// spots (where a mine layer can reach) is worked out again when needed.
+const T = ({ s: _s, spots: _p, spotR: _r, ...t }) => t, F = ({ F: _f, burnBy, nanoBy, va: _v, ...e }) => ({ ...e, burnBy: burnBy?.id || 0, nanoBy: nanoBy?.id || 0 }), B = ({ by, ...q }) => ({ ...q, by: by.id });
 export function dump(s) {
-  const gone = new Map(), keep = t => { if (t && !s.towers.includes(t)) gone.set(t.id, T(t)); return t?.id || 0; }; s.shots.forEach(q => keep(q.t)); s.foes.forEach(e => keep(e.burnBy));
-  const o = { pl: s.pl.map(p => ({ ...p, hero: p.hero?.id || 0 })), foes: s.foes.map(F), towers: s.towers.map(T), shots: s.shots.map(q => ({ ...q, t: q.t.id, e: q.e ? (q.e.hp > 0 ? q.e.id : -1) : 0, hit: q.hit ? [...q.hit].map(e => e.id) : 0 })) }; for (const k of TOP) o[k] = s[k] ?? null; o.gone = [...gone.values()];
+  const gone = new Map(), keep = t => { if (t && !s.towers.includes(t)) gone.set(t.id, T(t)); return t?.id || 0; }; s.shots.forEach(q => keep(q.t)); s.foes.forEach(e => { keep(e.burnBy); keep(e.nanoBy); }); s.pools.forEach(q => keep(q.by)); s.mines.forEach(q => keep(q.by));
+  const o = { pl: s.pl.map(p => ({ ...p, hero: p.hero?.id || 0 })), foes: s.foes.map(F), towers: s.towers.map(T), pools: s.pools.map(B), mines: s.mines.map(B), shots: s.shots.map(q => ({ ...q, t: q.t.id, e: q.e ? (q.e.hp > 0 ? q.e.id : -1) : 0, hit: q.hit ? [...q.hit].filter(e => s.foes.includes(e)).map(e => e.id) : 0 })) }; for (const k of TOP) o[k] = s[k] ?? null; o.gone = [...gone.values()];
   return JSON.parse(JSON.stringify(o));
 }
 /** Load a dump into a battle with the same settings. Towers and machines that were already there stay the same objects. */
 export function load(s, o) {
   o = JSON.parse(JSON.stringify(o)); for (const k of TOP) s[k] = o[k]; const ot = new Map(s.towers.map(t => [t.id, t])), oe = new Map(s.foes.map(e => [e.id, e]));
-  const mk = d => { const t = ot.get(d.id) || {}; Object.assign(t, d); s.stat(t); return t; }; s.towers = o.towers.map(mk); const all = new Map([...s.towers, ...o.gone.map(mk)].map(t => [t.id, t]));
-  s.foes = o.foes.map(d => { const e = oe.get(d.id) || {}; Object.assign(e, d); e.F = FOES[e.f]; e.burnBy = all.get(d.burnBy); return e; }); const fs = new Map(s.foes.map(e => [e.id, e])), dead = { id: -1, hp: 0 };
+  const mk = d => { const t = ot.get(d.id) || {}; Object.assign(t, d); delete t.spots; s.stat(t); return t; }; s.towers = o.towers.map(mk); const all = new Map([...s.towers, ...o.gone.map(mk)].map(t => [t.id, t]));
+  s.foes = o.foes.map(d => { const e = oe.get(d.id) || {}; Object.assign(e, d); e.F = FOES[e.f]; e.burnBy = all.get(d.burnBy); e.nanoBy = all.get(d.nanoBy); return e; }); for (const k of ['pools', 'mines']) s[k] = o[k].map(q => ({ ...q, by: all.get(q.by) })); const fs = new Map(s.foes.map(e => [e.id, e])), dead = { id: -1, hp: 0 };
   s.pl.forEach((p, i) => Object.assign(p, o.pl[i], { hero: all.get(o.pl[i].hero) || null })); s.shots = o.shots.map(q => { const r = { ...q, t: all.get(q.t) }; if (q.e) r.e = fs.get(q.e) || dead; else delete r.e; if (q.hit) r.hit = new Set(q.hit.map(i => fs.get(i)).filter(Boolean)); else delete r.hit; return r; }); s.links(); s.ev = []; return s;
 }
-export const check = s => { let h = 0, d = 0, c = 0, t = 0; for (const e of s.foes) { h += e.hp; d += e.d; } for (const p of s.pl) c += p.credits; for (const q of s.towers) t += q.id + q.lv[0] * 7 + q.lv[1] * 13; return [s.seed, s.core, s.wave, s.foes.length, s.shots.length, t, h, d, c].map(v => Math.round(v * 100) / 100); };
+export const check = s => { let h = 0, d = 0, c = 0, t = 0; for (const e of s.foes) { h += e.hp; d += e.d; } for (const p of s.pl) c += p.credits; for (const q of s.towers) t += q.id + q.lv[0] * 7 + q.lv[1] * 13; return [s.seed, s.core, s.wave, s.foes.length, s.shots.length + s.pools.length * 1e4 + s.mines.length * 1e6, t, h, d, c].map(v => Math.round(v * 100) / 100); };
 export const agree = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= (i < 6 ? 0 : 0.5 + Math.abs(b[i]) * 1e-4));
 
 /** The page's side: plays the server's battle back smoothly, a moment behind. */
