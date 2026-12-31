@@ -54,7 +54,7 @@ describe('orders and settings', () => {
 
 describe('late endless waves', () => {
   it('get harder without running away', () => {
-    for (let n = 2; n <= 400; n++) expect(toughness(n), `wave ${n}`).toBeGreaterThanOrEqual(toughness(n - 1)); expect(toughness(150)).toBeLessThan(300); expect(Math.abs(toughness(61) / toughness(60) - 1)).toBeLessThan(0.1);
+    for (let n = 2; n <= 400; n++) expect(toughness(n), `wave ${n}`).toBeGreaterThanOrEqual(toughness(n - 1)); expect(toughness(150)).toBeLessThan(300); expect(toughness(40)).toBeCloseTo(1.5 * 1.09 ** 10); expect(toughness(60)).toBeCloseTo(1.25 * 1.5 * 1.09 ** 30); expect(Math.abs(toughness(61) / toughness(60) - 1)).toBeLessThan(0.1);
     const size = n => wave(n, 30).filter(q => q[0] !== 'matriarch').reduce((a, q) => a + q[1], 0); expect(size(150)).toBe(size(70)); expect(size(70)).toBeGreaterThan(size(50));
   });
   it('always end: overdrive beats a wall of ice, tar and magnets', () => {
