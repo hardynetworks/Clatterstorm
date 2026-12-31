@@ -12,13 +12,13 @@ const num = (v, m) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v)
 export function cleanOrder(p, m) {
   if (!Array.isArray(m)) return null; const [k, a, b, c] = m;
   if (k === 'place') return typeof a === 'string' && (Object.hasOwn(TOWERS, a) || Object.hasOwn(COMMANDERS, a)) && num(b, 30) && num(c, 30) ? [k, p, a, Math.round(b * 100) / 100, Math.round(c * 100) / 100] : null;
-  if (k === 'up') return int(a, 1e9) && int(b, 1) ? [k, p, a, b] : null; if (k === 'sell') return int(a, 1e9) ? [k, p, a] : null; if (k === 'aim') return int(a, 1e9) && TG.includes(b) ? [k, p, a, b] : null;
+  if (k === 'up') return int(a, 1e9) && int(b, 1) ? [k, p, a, b] : null; if (k === 'buff') return int(a, 1e9) && int(b, 2) ? [k, p, a, b] : null; if (k === 'sell' || k === 'fuse') return int(a, 1e9) ? [k, p, a] : null; if (k === 'aim') return int(a, 1e9) && TG.includes(b) ? [k, p, a, b] : null;
   if (k === 'ab') return int(a, 1) ? [k, p, a] : null; if (k === 'surge' || k === 'wave') return [k, p]; if (k === 'gift') return int(a, 3) && a !== p ? [k, p, a, 100] : null; return null;
 }
 /** Carry out an order. Returns what went wrong, or null. */
 export function apply(s, [k, p, a, b, c]) {
   if (k === 'place') { if (Object.hasOwn(COMMANDERS, a) && s.pl[p].commander !== a) return 'That is not your commander'; const r = s.place(p, a, b, c); return typeof r === 'string' ? r : null; }
-  if (k === 'up') return s.upgrade(p, a, b); if (k === 'sell') return s.sell(p, a);
+  if (k === 'up') return s.upgrade(p, a, b); if (k === 'sell') return s.sell(p, a); if (k === 'fuse') return s.fuse(p, a); if (k === 'buff') return s.buff(p, a, b);
   if (k === 'aim') { const t = s.towers.find(q => q.id === a); if (!t || t.p !== p) return 'Not your tower'; t.target = b; return null; }
   if (k === 'ab') return s.ability(p, a); if (k === 'surge') return s.surgeUp(p); if (k === 'gift') return s.pl[a] && s.gift(p, a, b) ? null : 'Not enough credits';
   if (k === 'wave') return s.start() ? null : 'The wave is already on'; if (k === 'endless') { if (s.over !== 'won') return 'Win first'; s.goEndless(); return null; }
@@ -42,7 +42,7 @@ export function load(s, o) {
   s.foes = o.foes.map(d => { const e = oe.get(d.id) || {}; Object.assign(e, d); e.F = FOES[e.f]; e.burnBy = all.get(d.burnBy); e.nanoBy = all.get(d.nanoBy); return e; }); for (const k of ['pools', 'mines']) s[k] = o[k].map(q => ({ ...q, by: all.get(q.by) })); const fs = new Map(s.foes.map(e => [e.id, e])), dead = { id: -1, hp: 0 };
   s.pl.forEach((p, i) => Object.assign(p, o.pl[i], { hero: all.get(o.pl[i].hero) || null })); s.shots = o.shots.map(q => { const r = { ...q, t: all.get(q.t) }; if (q.e) r.e = fs.get(q.e) || dead; else delete r.e; if (q.hit) r.hit = new Set(q.hit.map(i => fs.get(i)).filter(Boolean)); else delete r.hit; return r; }); s.links(); s.ev = []; return s;
 }
-export const check = s => { let h = 0, d = 0, c = 0, t = 0; for (const e of s.foes) { h += e.hp; d += e.d; } for (const p of s.pl) c += p.credits; for (const q of s.towers) t += q.id + q.lv[0] * 7 + q.lv[1] * 13; return [s.seed, s.core, s.wave, s.foes.length, s.shots.length + s.pools.length * 1e4 + s.mines.length * 1e6, t, h, d, c].map(v => Math.round(v * 100) / 100); };
+export const check = s => { let h = 0, d = 0, c = 0, t = 0; for (const e of s.foes) { h += e.hp; d += e.d; } for (const p of s.pl) c += p.credits; for (const q of s.towers) t += q.id + q.lv[0] * 7 + q.lv[1] * 13 + (q.ult ? 1000 + q.buff[0] * 17 + q.buff[1] * 190 + q.buff[2] * 2300 : 0); return [s.seed, s.core, s.wave, s.foes.length, s.shots.length + s.pools.length * 1e4 + s.mines.length * 1e6, t, h, d, c].map(v => Math.round(v * 100) / 100); };
 export const agree = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= (i < 6 ? 0 : 0.5 + Math.abs(b[i]) * 1e-4));
 
 /** The page's side: plays the server's battle back smoothly, a moment behind. */

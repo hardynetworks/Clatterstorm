@@ -29,7 +29,7 @@ class Store {
   }
   /** Kills and damage from this player's own towers since the last time they were saved. */
   fought(id: string, name: string, gain: Tally) {
-    const p = this.get(id), tw: Tally = { ...p.tw }; for (const [k, [n, d, b]] of Object.entries(gain)) { const q = Object.hasOwn(tw, k) ? tw[k] : [0, 0, 0]; tw[k] = [q[0] + n, Math.round((q[1] + d) * 10) / 10, q[2] + b]; p.own += n; p.dmg = Math.round((p.dmg + d) * 10) / 10; }
+    const p = this.get(id), tw: Tally = { ...p.tw }; for (const [k, [n, d, b, u = 0]] of Object.entries(gain)) { const q = Object.hasOwn(tw, k) ? tw[k] : [0, 0, 0, 0]; tw[k] = [q[0] + n, Math.round((q[1] + d) * 10) / 10, q[2] + b, (q[3] ?? 0) + u]; p.own += n; p.dmg = Math.round((p.dmg + d) * 10) / 10; }
     p.tw = tw; this.put(id, name, p);
   }
   /** Spend a point on a tower. Returns what went wrong, or null. */

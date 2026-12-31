@@ -13,7 +13,7 @@
     }
   },
   "scripts": {
-    "build": "node --check src/data.js && node --check src/sim.js && node --check src/net.js && node --check src/room.js",
+    "build": "node --check src/data.js && node --check src/ult.js && node --check src/sim.js && node --check src/net.js && node --check src/room.js",
     "test": "vitest run"
   },
   "devDependencies": {

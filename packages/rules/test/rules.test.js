@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Bot, Follower, STEP, CHECK_EVERY, LOOKS, MAPS, ORDER, Path, ROAD, STARTERS, Sim, TOP, TOWERS, apply, botKit, check, cleanLoad, cleanOrder, cleanSettings, dump, freshProgress, levelOf, load, mapIndex, openTowers, points, unlocked, tallyGain, toughness, upgradeProgress, wave, whyNot, xpFor } from '../src/index.js';
+import { Bot, Follower, STEP, CHECK_EVERY, LOOKS, MAPS, ORDER, Path, ROAD, STARTERS, Sim, TOP, TOWERS, apply, botKit, check, cleanLoad, cleanOrder, cleanSettings, dump, freshProgress, levelOf, load, mapIndex, openTowers, points, unlocked, tallyGain, toughness, ULT, ultNumbers, upgradeProgress, wave, whyNot, xpFor } from '../src/index.js';
 
 const crew = n => ['vesper', 'odette', 'brick', 'vesper'].slice(0, n).map((commander, i) => ({ name: `P${i}`, commander }));
 /** A server in a box: runs bots, numbers their orders, and hands messages to followers. */
@@ -62,4 +62,21 @@ describe('late endless waves', () => {
     s.wave = 149; s.start(); let T = 0, seen = 0; while (s.on && T < 400) { s.step(1 / 30); T += 1 / 30; seen += s.ev.filter(e => e.k === 'overdrive').length; s.ev.length = 0; } expect(s.on).toBe(false); expect(T).toBeLessThan(300); expect(seen).toBe(1);
   }, 60000);
   it('leaves normal games alone', () => { const s = new Sim({ level: 'hard' }); s.wave = 39; s.start(); s.waveT = 500; expect(s.overdrive()).toBe(0); });
+});
+
+describe('ultimate towers', () => {
+  /** Two towers of one kind side by side, a different path finished on each. */
+  const pair = (id, o = {}) => { const s = new Sim({ level: 'normal', endless: true, seed: 3, ...o }); s.pl.forEach(p => { p.credits = 1e9; }); const l = []; for (let x = -18; x <= 18 && l.length < 3; x += 2) for (let z = -11; z <= 11 && l.length < 3; z += 2) if (!s.why(0, id, x, z)) l.push(s.place(0, id, x, z)); for (let i = 0; i < 4; i++) { expect(s.upgrade(0, l[0].id, 0)).toBeNull(); expect(s.upgrade(0, l[1].id, 1)).toBeNull(); } return [s, ...l]; };
+  it('has one for every tower, and every buff makes it better', () => { expect(Object.keys(ULT).sort()).toEqual([...ORDER].sort()); for (const id of ORDER) for (let i = 0; i < 3; i++) { const b = [0, 0, 0]; b[i] = 1; expect(ULT[id].l[i].v(ultNumbers(id, 1, b)), `${id} ${i}`).not.toBe(ULT[id].l[i].v(ultNumbers(id, 1))); } });
+  for (const id of ORDER) it(`fuses two ${id} towers, buffs the result and fights`, () => {
+    const [s, a, b, c] = pair(id); expect(s.upgrade(0, a.id, 1) === null && s.upgrade(0, a.id, 1) === null && s.upgrade(0, a.id, 1)).toBe('Other branch chosen'); expect(s.fuse(0, c.id)).toBe('Finish both paths first'); a.kills = 5; b.kills = 7; const u = s.ultimate(a), k = s.pl[0].credits; s.pl[0].credits = u.cost - 1; expect(s.fuse(0, a.id)).toBe('Not enough credits'); s.pl[0].credits = k;
+    expect(s.fuse(0, a.id)).toBeNull(); expect(k - s.pl[0].credits).toBe(u.cost); expect(s.towers).toEqual([a, c]); expect(a.kills).toBe(12); expect(s.pl[0].tally[id][3]).toBe(1); expect(s.fuse(0, a.id)).toBe('Finish both paths first'); expect(s.upgrade(0, a.id, 0)).toBeTruthy(); expect(s.ultimate(c).has).toBe(true); expect(s.buff(0, c.id, 0)).toBe('Not your tower');
+    for (let i = 0; i < 3; i++) { for (let j = 0; j < 10; j++) expect(s.buff(0, a.id, i)).toBeNull(); expect(s.buff(0, a.id, i)).toBe('Fully buffed'); } s.wave = 30; s.start(); for (let i = 0; i < 900; i++) { s.step(1 / 30); s.ev.length = 0; if (i === 400) { const q = new Sim({ level: 'normal', endless: true, seed: 3 }); load(q, dump(s)); expect(check(q)).toEqual(check(s)); expect(dump(q)).toEqual(dump(s)); } } expect(Number.isFinite(s.core) && Number.isFinite(a.dealt)).toBe(true);
+  });
+  it('takes the orders from its owner only, and refuses nonsense', () => { const [s, a] = pair('pulse', { players: crew(2) }); expect(apply(s, ['fuse', 1, a.id])).toBe('Not your tower'); expect(apply(s, cleanOrder(0, ['fuse', a.id]))).toBeNull(); expect(apply(s, ['buff', 1, a.id, 0])).toBe('Not your tower'); expect(apply(s, cleanOrder(0, ['buff', a.id, 2]))).toBeNull(); expect(a.buff).toEqual([0, 0, 1]); for (const m of [['fuse'], ['fuse', 'x'], ['buff', 1, 3], ['buff', 1, -1], ['buff', 1]]) expect(cleanOrder(0, m)).toBeNull(); });
+  it('keeps shots and fires of the tower that was used up', () => { const [s, a, b] = pair('flame'); s.wave = 20; s.start(); let hit = 0; for (let i = 0; i < 1500 && !hit; i++) { s.step(1 / 30); hit = s.foes.some(e => e.burnBy === b); } if (hit) { s.fuse(0, a.id); expect(s.foes.some(e => e.burnBy === b)).toBe(false); expect(s.foes.some(e => e.burnBy === a)).toBe(true); } expect(hit).toBeTruthy(); });
+  it('stays in sync while computer players fuse and buff', () => {
+    const o = { players: crew(2), level: 'normal', endless: true }, h = new Host(o); h.sim.pl.forEach(p => { p.credits = 6e4; }); h.sim.core = h.sim.coreMax = 1e6; h.sim.wave = 23; let bad = 0; const f = new Follower(o, () => { bad++; }); f.sync(h.full()); let ults = 0, buffs = 0;
+    for (let i = 0; i < 60 * 60 * 5; i++) { h.step(); if (i % 3 === 0) { f.feed(h.msg()); f.frame(3 / 60); } for (const e of f.sim.ev) { if (e.k === 'fuse') ults++; if (e.k === 'buff') buffs++; } f.sim.ev = []; } expect(ults).toBeGreaterThan(0); expect(buffs).toBeGreaterThan(0); expect(bad).toBe(0);
+  }, 60000);
 });

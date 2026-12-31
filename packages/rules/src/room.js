@@ -16,9 +16,9 @@ export const LOOKS = [
   { id: 'gold', name: 'Gold towers', text: 'Reach wave 45 in endless', of: 45, have: p => p.best },
 ];
 /** waves held, machines the whole crew scrapped, best wave, the hardest win on each map (1 Recruit to 4 Last stand), XP, the towers opened with points,
- *  and what this player's own towers did: kills (own), damage (dmg) and both by kind of tower (tw: [kills, damage, times built]). */
+ *  and what this player's own towers did: kills (own), damage (dmg) and both by kind of tower (tw: [kills, damage, times built, ultimates made]). */
 export const freshProgress = () => ({ waves: 0, kills: 0, games: 0, wins: 0, best: 0, won: {}, xp: 0, got: [], kept: [], own: 0, dmg: 0, tw: {} });
-/** What a tally ({ kind: [kills, damage, times built] }) gained since an earlier copy of it. Kinds with nothing new are left out. */
+/** What a tally ({ kind: [kills, damage, times built, ultimates made] }) gained since an earlier copy of it. Kinds with nothing new are left out. */
 export function tallyGain(now, was = {}) { const o = {}; for (const k of Object.keys(now)) { const d = now[k].map((v, i) => v - (was[k]?.[i] ?? 0)); if (d.some(v => v > 0)) o[k] = d; } return o; }
 /** Progress saved before XP existed: turn waves and wins into XP, and keep every commander and map that was already open. */
 export function upgradeProgress(p) {
