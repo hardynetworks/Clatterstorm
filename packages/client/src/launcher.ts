@@ -1,4 +1,4 @@
-import type { Progress } from '@clatterstorm/rules';
+import type { Progress, Tally } from '@clatterstorm/rules';
 import { getToken } from './auth.js';
 import { GAME_ID, LAUNCHER_API, SERVER_HTTP } from './config.js';
 
@@ -7,7 +7,7 @@ async function call<T>(base: string, path: string, init: RequestInit = {}): Prom
   if (!r.ok) throw new Error(`${path}: ${r.status}`);
   return r.json();
 }
-export interface BoardRow { id: string; name: string; level: number; wins: number; best: number; waves: number; kills: number }
+export interface BoardRow { id: string; name: string; level: number; wins: number; best: number; waves: number; own: number; dmg: number; tw: Tally }
 
 /** Commander, tower look and camera layout follow the player to every device. */
 export const loadPrefs = () => call<{ shared?: unknown; game?: Record<string, unknown> }>(LAUNCHER_API, `/v1/me/settings?game=${GAME_ID}`);
