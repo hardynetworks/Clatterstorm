@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clatterstorm</title>
+<meta name="description" content="Clatterstorm: 3D co-op tower defense for 1 to 4.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121a21">
+<link rel="icon" href="./art/icon-512.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;600;700;800&family=Barlow:wght@500;600;700&display=swap">
+</head>
+<body class="three play">
+<canvas id="gl" aria-label="Battlefield"></canvas>
+<div id="game" hidden></div>
+<div id="hud" hidden></div>
+<div id="pops" aria-hidden="true"></div>
+<div id="load" hidden><img src="./art/logo.png" alt="Clatterstorm"><p id="loadT">Building the deck</p><i></i></div>
+<div id="sheet" hidden></div>
+<div id="login" hidden><img src="./art/logo.png" alt="Clatterstorm"><p id="loginMsg">Open Clatterstorm from your family game launcher to sign in.</p><form id="devLogin" hidden><input id="devName" maxlength="24" placeholder="Your name" aria-label="Your name"><button class="btn go">Play</button></form></div>
+<div id="toast" role="status"></div>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

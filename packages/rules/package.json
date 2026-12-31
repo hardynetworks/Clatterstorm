@@ -1,0 +1,22 @@
+{
+  "name": "@clatterstorm/rules",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Clatterstorm game engine: plain JS, no drawing. The server runs it for real; each page follows along with the same code.",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node --check src/data.js && node --check src/sim.js && node --check src/net.js && node --check src/room.js",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.0"
+  }
+}
