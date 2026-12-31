@@ -161,10 +161,12 @@ const W = [
 export function wave(n, total) { // n starts at 1
   if (n === total && n < 30) return [['mauler', 5, 4], ['hauler', 6, 2, 3], ['weaver', 5, 2, 4]];
   if (n <= 30) return W[n - 1];
-  const k = n - 30, g = [['mauler', 7 + k, Math.max(0.8, 2.6 - k * 0.08)], ['hauler', 10 + k * 2, Math.max(0.4, 1.4 - k * 0.05), 2], [['prism', 'veil', 'brood', 'husk'][k % 4], 50 + k * 5, 0.15, 4], ['weaver', 8 + k, 1.4, 3]];
-  if (k % 10 === 0) g.push(['matriarch', Math.ceil(k / 10), 12, 6]); return g;
+  const k = Math.min(n - 30, 40), g = [ /* from wave 70 on the crowd stops growing and only health goes up */ ['mauler', 7 + k, Math.max(0.8, 2.6 - k * 0.08)], ['hauler', 10 + k * 2, Math.max(0.4, 1.4 - k * 0.05), 2], [['prism', 'veil', 'brood', 'husk'][k % 4], 50 + k * 5, 0.15, 4], ['weaver', 8 + k, 1.4, 3]];
+  if (n % 10 === 0) g.push(['matriarch', Math.ceil(k / 10), 12, 6]); return g;
 }
-export const toughness = n => n <= 20 ? 1 : n <= 30 ? 1 + (n - 20) * 0.05 : 1.5 * 1.09 ** (n - 30);
+export const toughness = n => n <= 20 ? 1 : n <= 30 ? 1 + (n - 20) * 0.05 : n <= 60 ? 1.5 * 1.09 ** (n - 30) : 19.9 * (1 + (n - 60) * 0.05 + (n - 60) ** 2 * 0.0006); // steep to wave 60, then steady, because credits and buffs can't double every eight waves
+// Overdrive: in endless waves the last machines can't be held in place for good. It starts this long after the last one has rolled in.
+export const OVER = { from: 40, after: 40, ramp: 30, speed: 1.5 }, lastIn = (n, total) => Math.max(...wave(n, total).map(([, k, gap, at = 0]) => at + (k - 1) * gap));
 export const waveBonus = n => 90 + n * 9;
 // Two-road maps where one player has to cover both roads start with a bit more money.
 const PURSE = { neon: 1.35, scrap: 1.35, ember: 1.2, rift: 1.2 }; for (const m of MAPS) if (PURSE[m.id]) m.purse = PURSE[m.id];

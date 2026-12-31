@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Bot, Follower, STEP, CHECK_EVERY, LOOKS, MAPS, ORDER, Path, ROAD, STARTERS, Sim, TOP, TOWERS, apply, botKit, check, cleanLoad, cleanOrder, cleanSettings, dump, freshProgress, levelOf, load, mapIndex, openTowers, points, unlocked, tallyGain, upgradeProgress, whyNot, xpFor } from '../src/index.js';
+import { Bot, Follower, STEP, CHECK_EVERY, LOOKS, MAPS, ORDER, Path, ROAD, STARTERS, Sim, TOP, TOWERS, apply, botKit, check, cleanLoad, cleanOrder, cleanSettings, dump, freshProgress, levelOf, load, mapIndex, openTowers, points, unlocked, tallyGain, toughness, upgradeProgress, wave, whyNot, xpFor } from '../src/index.js';
 
 const crew = n => ['vesper', 'odette', 'brick', 'vesper'].slice(0, n).map((commander, i) => ({ name: `P${i}`, commander }));
 /** A server in a box: runs bots, numbers their orders, and hands messages to followers. */
@@ -50,4 +50,16 @@ describe('orders and settings', () => {
   it('keeps what players had before levels existed', () => { const p = upgradeProgress({ waves: 35, kills: 5, games: 2, wins: 1, best: 20, won: { skyport: 1 } }); expect(p.xp).toBe(1350); expect(points(p)).toBeGreaterThan(0); for (const id of ['brick', 'odette', 'glasshouse']) expect(unlocked(p).has(id)).toBe(true); expect(upgradeProgress(p)).toEqual(p); expect(upgradeProgress(null)).toEqual(freshProgress()); });
   it('gives each computer teammate a different set of towers', () => { expect(botKit(0, 1)).toEqual(ORDER.slice(0, 3)); expect(new Set(botKit(17, 2)).size).toBe(20); expect(botKit(5, 1)).not.toEqual(botKit(5, 2)); });
   it('has 17 maps whose roads fit, with high ground clear of the road', () => { expect(MAPS.length).toBe(17); expect(new Set(MAPS.map(m => m.id)).size).toBe(17); for (const m of MAPS) { const ends = m.paths.map(q => q.at(-1).join()); expect(new Set(ends).size, m.id).toBe(1); for (const q of m.paths) for (const d of m.decks) expect(new Path(q).near(d[0], d[1]), m.id).toBeGreaterThan(ROAD); } });
+});
+
+describe('late endless waves', () => {
+  it('get harder without running away', () => {
+    for (let n = 2; n <= 400; n++) expect(toughness(n), `wave ${n}`).toBeGreaterThanOrEqual(toughness(n - 1)); expect(toughness(150)).toBeLessThan(300); expect(Math.abs(toughness(61) / toughness(60) - 1)).toBeLessThan(0.1);
+    const size = n => wave(n, 30).filter(q => q[0] !== 'matriarch').reduce((a, q) => a + q[1], 0); expect(size(150)).toBe(size(70)); expect(size(70)).toBeGreaterThan(size(50));
+  });
+  it('always end: overdrive beats a wall of ice, tar and magnets', () => {
+    const s = new Sim({ level: 'normal', endless: true, seed: 3 }); s.pl[0].credits = 1e9; let k = 0; for (let x = -16; x <= 16; x += 2) for (let z = -8; z <= 8; z += 2) { const id = ['cryo', 'tar', 'magnet', 'echo'][k % 4]; if (k < 24 && !s.why(0, id, x, z)) { const t = s.place(0, id, x, z); t.lv = k % 2 ? [4, 2] : [2, 4]; s.stat(t); k++; } }
+    s.wave = 149; s.start(); let T = 0, seen = 0; while (s.on && T < 400) { s.step(1 / 30); T += 1 / 30; seen += s.ev.filter(e => e.k === 'overdrive').length; s.ev.length = 0; } expect(s.on).toBe(false); expect(T).toBeLessThan(300); expect(seen).toBe(1);
+  }, 60000);
+  it('leaves normal games alone', () => { const s = new Sim({ level: 'hard' }); s.wave = 39; s.start(); s.waveT = 500; expect(s.overdrive()).toBe(0); });
 });
