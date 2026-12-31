@@ -5,6 +5,8 @@ on your power core and the crew builds towers to stop them. It is an original ga
 enemies, maps, art and sounds.
 
 * **Towers**: 20 kinds, each with two upgrade branches. One branch can go all the way, the other stops halfway.
+* **Ultimate towers**: two towers of the same kind, each with a different branch finished, fuse into one of 20 ultimates.
+  After that, credits buff its stats in three rows of ten levels. One of each ultimate per player (`rules/src/ult.js`).
 * **Commanders**: three, each with two abilities. The crew also shares a Surge.
 * **Maps and difficulty**: 17 maps from easy to hard, on Recruit, Veteran, Elite or Last stand (20 to 40 waves), then
   endless.

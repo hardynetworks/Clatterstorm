@@ -79,9 +79,9 @@ describe('battle room', () => {
 
   it('kills and damage go to the player whose towers did them, and nothing the computer did counts', async () => {
     const store = (await import('../src/progress.js')).progress; config.speed = 1; const a = watch(await client('Moe').create('table', { settings: { bots: 1 } })); await until(() => a.t); a.room.send('start'); await until(() => a.f?.ready); a.stop(); const r = await roomOf(a.room.roomId), s = r.sim;
-    s.pl[1].tally = { mortar: [50, 900, 3] }; s.pl[0].tally = { pulse: [7, 120, 2] }; const b = watch(await client('Ned').joinById(a.room.roomId)); await until(() => b.t?.you); s.pl[1].tally = { mortar: [54, 1000, 3], cryo: [0, 8, 1] };
-    await b.room.leave(); await until(() => a.t.seats.length === 1); expect(store.get('dev-ned')).toMatchObject({ own: 4, dmg: 108, tw: { mortar: [4, 100, 0], cryo: [0, 8, 1] } }); s.pl[1].tally = { mortar: [90, 2000, 9] };
-    a.room.send('lobby'); await until(() => a.t.status === 'waiting'); expect(store.get('dev-moe')).toMatchObject({ own: 7, dmg: 120, tw: { pulse: [7, 120, 2] } }); expect(store.get('dev-ned').own).toBe(4); b.stop(); await a.room.leave();
+    s.pl[1].tally = { mortar: [50, 900, 3, 1] }; s.pl[0].tally = { pulse: [7, 120, 2] }; const b = watch(await client('Ned').joinById(a.room.roomId)); await until(() => b.t?.you); s.pl[1].tally = { mortar: [54, 1000, 3, 2], cryo: [0, 8, 1] };
+    await b.room.leave(); await until(() => a.t.seats.length === 1); expect(store.get('dev-ned')).toMatchObject({ own: 4, dmg: 108, tw: { mortar: [4, 100, 0, 1], cryo: [0, 8, 1, 0] } }); s.pl[1].tally = { mortar: [90, 2000, 9] };
+    a.room.send('lobby'); await until(() => a.t.status === 'waiting'); expect(store.get('dev-moe')).toMatchObject({ own: 7, dmg: 120, tw: { pulse: [7, 120, 2, 0] } }); expect(store.get('dev-ned').own).toBe(4); b.stop(); await a.room.leave();
   }, 20000);
 
   it('a loss is a loss for everyone', async () => {

@@ -1,8 +1,10 @@
 export interface Settings { name: string; map: string; level: string; bots: number; wallet: 'own' | 'shared'; areas: 'any' | 'own' }
 export interface Load { commander: string; skin: string }
 export interface Progress { waves: number; kills: number; games: number; wins: number; best: number; won: Record<string, number>; xp: number; got: string[]; kept: string[]; own: number; dmg: number; tw: Tally }
-/** By kind of tower or commander: kills, damage, times built. */
-export type Tally = Record<string, [number, number, number]>;
+/** By kind of tower or commander: kills, damage, times built, ultimates made. */
+export type Tally = Record<string, [number, number, number, number?]>;
+export interface Ultimate { name: string; d: string; cost: number; hue: string; f(s: any): void; l: { n: string; d: string; f(s: any, k: number): void; v(s: any): string }[] }
+export const ULT: Record<string, Ultimate>; export const BUFFS: number; export function buffCost(type: string, n: number): number; export function ultNumbers(type: string, ult?: boolean | number, buff?: number[]): any;
 export function tallyGain(now: Tally, was?: Tally): Tally;
 export interface PlayerState { i: number; name: string; commander: string; credits: number; dealt: number; kills: number; earned: number; spent: number; tally: Tally; hero: any }
 export interface SimOptions { map?: number; level?: string; players?: { name: string; commander: string }[]; areas?: string; wallet?: string; endless?: boolean; seed?: number }

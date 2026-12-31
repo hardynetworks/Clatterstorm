@@ -1,5 +1,6 @@
 // The rules engine. No drawing in here: the server runs it, and every page runs the same thing a moment behind.
 import { TOWERS, COMMANDERS, FOES, LEVELS, MAPS, SELL, wave, toughness, waveBonus, OVER, lastIn } from './data.js';
+import { ULT, BUFFS, buffCost } from './ult.js';
 
 export const ROAD = 1.15; // half the road width
 const D2 = (a, b, c, d) => (a - c) ** 2 + (b - d) ** 2;
@@ -43,13 +44,26 @@ export class Sim {
     const t = { id: this.id++, p, type, hero, x, z, spent: c, lv: [0, 0], target: this.def(type).target || 'first', cd: 0.2, a: 0, dealt: 0, kills: 0, high: this.map.decks.some(d => D2(d[0], d[1], x, z) < d[2] ** 2), size: this.def(type).size, rank: hero ? 1 : 0, xp: 0, rush: 0, birds: [] }; this.stat(t); (P.tally[type] ||= [0, 0, 0])[2]++; if (hero) { P.hero = t; t.ab = [0, 0]; } this.towers.push(t); this.links(); this.ev.push({ k: 'place', t }); return t;
   }
   stat(t) { // numbers after upgrades
-    const s = t.s = { shots: 1, chain: 0, pierce: 1, splash: 0, boss: 1, haste: 0, plus: 0, far: 0, income: 0, heal: 0, tap: 0, drones: 0, salvage: 0, beams: 1, ...this.def(t.type) }; for (const k of ['pool', 'well', 'orbit']) if (s[k]) s[k] = { ...s[k] }; if (!t.hero) for (let b = 0; b < 2; b++) for (let i = 0; i < t.lv[b]; i++) s.branches[b][1][i].f(s); else { const k = t.rank - 1; s.dmg = Math.round(s.dmg * (1 + k * 0.42 + k * k * 0.05)); s.rate *= 0.965 ** k; s.range += k * 0.09; if (s.chain) s.chain += k >> 1; } if (t.high) s.range *= 1.2;
+    const s = t.s = { shots: 1, chain: 0, pierce: 1, splash: 0, boss: 1, haste: 0, plus: 0, far: 0, income: 0, heal: 0, tap: 0, drones: 0, salvage: 0, beams: 1, ...this.def(t.type) }; for (const k of ['pool', 'well', 'orbit']) if (s[k]) s[k] = { ...s[k] }; if (!t.hero) for (let b = 0; b < 2; b++) for (let i = 0; i < t.lv[b]; i++) s.branches[b][1][i].f(s); if (t.ult) { ULT[t.type].f(s); ULT[t.type].l.forEach((l, i) => l.f(s, t.buff[i])); } if (t.hero) { const k = t.rank - 1; s.dmg = Math.round(s.dmg * (1 + k * 0.42 + k * k * 0.05)); s.rate *= 0.965 ** k; s.range += k * 0.09; if (s.chain) s.chain += k >> 1; } if (t.high) s.range *= 1.2;
     while (t.birds.length < s.drones) t.birds.push({ x: t.x, z: t.z, cd: t.birds.length * 0.2, a: t.birds.length * 2.4, tgt: 0 });
   }
   links() { for (const t of this.towers) { t.haste = 0; t.plus = 0; t.far = 0; t.seen = !!t.s.sees; } for (const r of this.towers) if (r.s.support) for (const t of this.towers) if (t !== r && !t.s.support && D2(r.x, r.z, t.x, t.z) < r.s.range ** 2) { t.haste = Math.max(t.haste, r.s.haste); t.plus = Math.max(t.plus, r.s.plus); t.far = Math.max(t.far, r.s.far); if (r.s.gives) t.seen = true; } }
   range(t) { return t.s.range * (1 + (t.far || 0)); }
   next(t, b) { // the next upgrade on a branch, or why there isn't one
     if (t.hero) return { why: 'Levels up on its own' }; const n = t.lv[b], o = t.lv[1 - b]; if (n >= 4) return { why: 'Fully upgraded' }; if (n >= 2 && o > 2) return { why: 'Other branch chosen' }; const u = this.def(t.type).branches[b][1][n]; return { ...u, step: n + 1, cost: Math.round(u.c * this.lv.price / 5) * 5 }; }
+  /** Where a tower stands on the way to its ultimate: which paths this player has finished, the partner to fuse with, the price. Null for commanders and ultimates. */
+  ultimate(t) {
+    if (t.hero || t.ult) return null; const mine = this.towers.filter(q => q.p === t.p && q.type === t.type && !q.ult), done = [0, 1].map(b => mine.some(q => q.lv[b] >= 4)), b = t.lv[0] >= 4 ? 0 : t.lv[1] >= 4 ? 1 : -1;
+    const mate = b < 0 ? null : mine.filter(q => q !== t && q.lv[1 - b] >= 4).sort((m, n) => D2(m.x, m.z, t.x, t.z) - D2(n.x, n.z, t.x, t.z) || m.id - n.id)[0] ?? null, has = this.towers.some(q => q.p === t.p && q.type === t.type && q.ult); return { done, mate, has, ready: !has && !!mate, cost: Math.round(ULT[t.type].cost * this.lv.price / 50) * 50 };
+  }
+  /** Fuse a finished tower with its partner. The partner goes, and its kills, damage and shots in the air carry over. */
+  fuse(p, id) {
+    const t = this.towers.find(q => q.id === id); if (!t || t.p !== p) return 'Not your tower'; const u = this.ultimate(t); if (!u?.ready) return u?.has ? 'You already have this ultimate' : 'Finish both paths first'; const k = this.bank(p); if (k.credits < u.cost) return 'Not enough credits'; k.credits -= u.cost; t.spent += u.cost; this.pl[p].spent += u.cost; const m = u.mate, y = this.pl[p].tally[t.type]; y[3] = (y[3] || 0) + 1;
+    this.towers.splice(this.towers.indexOf(m), 1); t.spent += m.spent; t.kills += m.kills; t.dealt += m.dealt; for (const l of [this.shots, this.pools, this.mines]) for (const q of l) { if (q.t === m) q.t = t; if (q.by === m) q.by = t; } for (const e of this.foes) { if (e.burnBy === m) e.burnBy = t; if (e.nanoBy === m) e.nanoBy = t; }
+    t.lv = [4, 4]; t.ult = 1; t.buff = [0, 0, 0]; t.spots = null; this.stat(t); this.links(); this.ev.push({ k: 'fuse', t, o: m }); return null;
+  }
+  buffNext(t, i) { const n = t.buff[i]; return n >= BUFFS ? null : Math.round(buffCost(t.type, n) * this.lv.price / 10) * 10; }
+  buff(p, id, i) { const t = this.towers.find(q => q.id === id); if (!t?.ult || t.p !== p) return 'Not your tower'; const c = this.buffNext(t, i), k = this.bank(p); if (c === null) return 'Fully buffed'; if (k.credits < c) return 'Not enough credits'; k.credits -= c; t.spent += c; this.pl[p].spent += c; t.buff[i]++; t.spots = null; this.stat(t); this.links(); this.ev.push({ k: 'buff', t, i, max: t.buff[i] >= BUFFS }); return null; }
   upgrade(p, id, b) { const t = this.towers.find(q => q.id === id); if (!t || t.p !== p) return 'Not your tower'; const u = this.next(t, b); if (u.why) return u.why; const k = this.bank(p); if (k.credits < u.cost) return 'Not enough credits'; k.credits -= u.cost; t.spent += u.cost; this.pl[p].spent += u.cost; t.lv[b]++; this.stat(t); this.links(); this.ev.push({ k: 'upgrade', t, b, big: t.lv[b] >= 3 }); return null; }
   sell(p, id) { const i = this.towers.findIndex(q => q.id === id), t = this.towers[i]; if (!t || t.p !== p) return 'Not your tower'; const v = Math.floor(t.spent * SELL); this.bank(p).credits += v; this.towers.splice(i, 1); if (t.hero) this.pl[p].hero = null; this.links(); this.ev.push({ k: 'sell', t, v }); return null; }
   gift(a, b, n) { if (this.wallet === 'shared' || this.pl[a].credits < n) return false; this.pl[a].credits -= n; this.pl[b].credits += n; this.ev.push({ k: 'gift', a, b, n }); return true; }
@@ -139,14 +153,23 @@ export class Sim {
 
 // Computer teammate: looks for a spot that covers a lot of road, then builds and upgrades with what it can afford.
 const WANT = { early: ['pulse', 'arc', 'saw', 'cryo', 'mortar'], late: ['lance', 'relay', 'flame', 'kestrel', 'tar', 'silo', 'mine', 'echo', 'dynamo', 'nano', 'helio', 'magnet', 'mortar', 'well', 'arc', 'orbit'] };
+const BIG = 24; // the wave when computer players start thinking about ultimates
 export class Bot {
   // act gets the same orders a person sends (see net.js) and says what went wrong, or null
-  constructor(sim, p, act) { this.s = sim; this.p = p; this.act = act ?? (m => { const [k, q, ...a] = m; const r = k === 'place' ? sim.place(q, ...a) : k === 'up' ? sim.upgrade(q, ...a) : k === 'ab' ? sim.ability(q, ...a) : 'No'; return typeof r === 'string' ? r : null; }); this.n = 0; this.t = 1 + p * 0.8; this.r = p * 37 + 11; }
+  constructor(sim, p, act) { this.s = sim; this.p = p; this.act = act ?? (m => { const [k, q, ...a] = m; const r = k === 'place' ? sim.place(q, ...a) : k === 'up' ? sim.upgrade(q, ...a) : k === 'ab' ? sim.ability(q, ...a) : k === 'fuse' ? sim.fuse(q, ...a) : k === 'buff' ? sim.buff(q, ...a) : 'No'; return typeof r === 'string' ? r : null; }); this.n = 0; this.t = 1 + p * 0.8; this.r = p * 37 + 11; }
   rnd() { this.r = (this.r * 9301 + 49297) % 233280; return this.r / 233280; }
   spot(type) { const s = this.s, R = Math.min(7, s.def(type).range || 4); let best = null, bv = -1; for (let i = 0; i < 90; i++) { const x = (this.rnd() - 0.5) * 41, z = (this.rnd() - 0.5) * 25; if (s.why(this.p, type, x, z)) continue; let v = this.rnd() * 6; for (const q of s.paths) for (let k = 8; k < q.even.length; k += 4) if (D2(q.even[k][0], q.even[k][1], x, z) < R * R) v++; if (s.map.decks.some(d => D2(d[0], d[1], x, z) < d[2] ** 2)) v *= 1.25; if (type === 'relay') { v = 0; for (const t of s.towers) if (D2(t.x, t.z, x, z) < R * R) v += 4; } if (type === 'dynamo') v = 30 - v; if (v > bv) { bv = v; best = [x, z]; } } return best; }
   step(dt) { const h = this.s.pl[this.p].hero; if (h && this.s.on && h.ab[0] <= 0 && this.s.foes.length > 12 && this.rnd() < dt * 0.05) this.act(['ab', this.p, 0]); this.t -= dt; if (this.t > 0 || this.s.over) return; this.t = 1.6 + this.rnd() * 2.2; const s = this.s, P = s.pl[this.p], cash = s.bank(this.p).credits, mine = s.towers.filter(t => t.p === this.p && !t.hero);
     if (!P.hero && mine.length >= 2) { const c = P.commander; if (cash >= s.price(this.p, c)) { const q = this.spot(c); if (q) this.act(['place', this.p, c, ...q]); } return; } const guns = mine.filter(t => t.s.dmg);
+    if (s.wave >= BIG && this.big(mine, cash)) return;
     if (mine.length >= 3 && this.rnd() < 0.72) { const t = guns.sort((a, b) => a.spent - b.spent)[(this.rnd() * Math.min(4, guns.length)) | 0]; if (t) { const b = t.id % 2, main = s.next(t, b), side = s.next(t, 1 - b), u = t.lv[1 - b] < 2 && t.lv[b] >= 1 && t.lv[1 - b] < t.lv[b] ? [side, 1 - b] : [main, b]; if (!u[0].why && cash >= u[0].cost) { this.act(['up', this.p, t.id, u[1]]); return; } if (!u[0].why && u[0].cost > 800 && this.rnd() < 0.7) return; } }
     if (mine.length > 13) return; const veil = !guns.some(t => t.seen), type = this.n < 5 ? (this.only ? WANT.early.filter(k => this.only.includes(k)) : WANT.early)[(this.n + this.p) % (this.only ? WANT.early.filter(k => this.only.includes(k)).length : 5)] : veil && this.rnd() < 0.5 ? 'pulse' : WANT.late.filter(k => !this.only || this.only.includes(k))[(this.n + this.p * 3) % WANT.late.filter(k => !this.only || this.only.includes(k)).length]; if (cash >= s.price(this.p, type)) { const q = this.spot(type); if (q && !this.act(['place', this.p, type, ...q])) this.n++; }
+  }
+  /** Late in a battle: work toward an ultimate, fuse it, then buff it. True when it did something or is saving up. */
+  big(mine, cash) {
+    const s = this.s, p = this.p, ready = mine.find(t => s.ultimate(t)?.ready); if (ready) { if (cash >= s.ultimate(ready).cost) this.act(['fuse', p, ready.id]); return true; }
+    const ults = mine.filter(t => t.ult); if (ults.length && this.rnd() < 0.6) { const l = ults.flatMap(t => [0, 1, 2].map(i => [t, i, s.buffNext(t, i)])).filter(q => q[2] !== null).sort((a, b) => a[2] - b[2])[0]; if (l && cash >= l[2]) { this.act(['buff', p, l[0].id, l[1]]); return true; } }
+    const t = mine.filter(q => !q.ult && Math.max(...q.lv) >= 4 && !s.ultimate(q).has).sort((a, b) => b.dealt - a.dealt || a.id - b.id)[0]; if (!t || this.rnd() < 0.4) return false; const b = t.lv[0] >= 4 ? 1 : 0, m = mine.find(q => q !== t && q.type === t.type && !q.ult && q.lv[1 - b] <= 2);
+    if (m) { const u = s.next(m, b); if (u.why) return false; if (cash >= u.cost) this.act(['up', p, m.id, b]); return true; } if (mine.length > 16 || cash < s.price(p, t.type)) return false; const q = this.spot(t.type); return !!q && !this.act(['place', p, t.type, ...q]);
   }
 }
