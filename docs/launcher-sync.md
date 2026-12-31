@@ -8,7 +8,7 @@ use it as a reference and run the game end to end before the real launcher is re
 
 | Question | Decision |
 | --- | --- |
-| Where player data and ranks live | **The launcher owns everything.** The game stores no ratings or match history of its own, only live lobbies, results that haven't been delivered yet, and what each player has unlocked (`data/progress.json`). |
+| Where player data and ranks live | **The launcher owns everything.** The game stores no ratings or match history of its own, only live lobbies, results that haven't been delivered yet, and each player's XP and unlocks (`data/progress.json`). |
 | Who calculates ratings | Nobody: Clatterstorm is co-op, so its games are never ranked. |
 | How results reach the launcher | **The game server sends them, signed.** It retries until the launcher confirms, and a match id stops a result from counting twice. |
 | How ranks are split | **No ladders.** Every result has `ranked: false` and `ladder: null`. The crew wins or loses together. |

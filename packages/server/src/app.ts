@@ -27,6 +27,12 @@ export function createApp() {
     try { const me = await verifyPlayerToken(bearer(req.header('authorization'))); res.json({ me: progress.get(me.id), board: progress.board() }); } catch (err: any) { res.status(401).json({ error: err.message }); }
   });
 
+  /** Spend a point on a tower. Body: { tower }. */
+  app.post('/api/open', async (req, res) => {
+    let me; try { me = await verifyPlayerToken(bearer(req.header('authorization'))); } catch (err: any) { return res.status(401).json({ error: err.message }); }
+    const no = progress.open(me.id, me.name, String(req.body?.tower ?? '')); return res.status(no ? 409 : 200).json(no ? { error: no, me: progress.get(me.id) } : { me: progress.get(me.id) });
+  });
+
   /** LiveKit token for lobby or table voice. Body: { room: "lobby" | "table:<roomId>" }. */
   app.post('/api/voice-token', async (req, res) => {
     try {

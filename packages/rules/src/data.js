@@ -30,8 +30,54 @@ export const TOWERS = {
   dynamo: { name: 'Dynamo', role: 'Earns credits after every wave.', cost: 750, range: 0, rate: 9, dmg: 0, kind: 'none', income: 95, size: 1, key: '8', branches: [
     ['Output', [up('Second turbine', '+55 credits a wave', 420, t => t.income += 55), up('Clean bearings', '+80 credits a wave', 600, t => t.income += 80), up('Fusion cell', '+320 credits a wave', 2400, t => t.income += 320), up('Star heart', '+1,300 credits a wave', 9000, t => t.income += 1300)]],
     ['Core link', [up('Patch kit', 'Repairs the core by 1 a wave', 260, t => t.heal = 1), up('Surge tap', 'Fills the Surge meter by 6% a wave', 420, t => t.tap = 6), up('Field medic', 'Repairs the core by 4 a wave', 1500, t => t.heal = 4), up('Second wind', 'Repairs 10, fills Surge by 25%', 5200, t => { t.heal = 10; t.tap = 25; })]]] },
+  saw: { name: 'Buzz Disc', role: 'Blades that bounce from enemy to enemy.', cost: 320, range: 5, rate: 1.1, dmg: 3, kind: 'kinetic', bounce: 4, speed: 17, size: 0.88, branches: [
+    ['Bounce', [up('Springy steel', 'Bounces 3 more times', 160, t => t.bounce += 3), up('Second launcher', 'Throws two blades', 360, t => t.shots = 2), up('Endless spin', 'Bounces 10 more times', 1300, t => { t.bounce += 10; t.dmg += 2; }), up('Blade carnival', 'Five blades at once', 5400, t => { t.shots = 5; t.dmg += 8; })]],
+    ['Edge', [up('Sharp teeth', '+2 damage', 170, t => t.dmg += 2), up('Long throw', 'More range', 260, t => t.range += 1.2), up('Diamond teeth', 'Cuts plating, +6 damage', 1250, t => { t.kind = 'rail'; t.dmg += 6; }), up('Mega disc', 'One huge blade, +45 damage', 5600, t => { t.dmg += 45; t.boss = 2; })]]] },
+  flame: { name: 'Ember Jet', role: 'Short, fierce fire. Burns whole crowds.', cost: 380, range: 3.6, rate: 0.16, dmg: 1, kind: 'blast', cone: 0.42, burn: 3, size: 0.85, branches: [
+    ['Heat', [up('Blue flame', '+1 damage', 240, t => t.dmg += 1), up('Sticky fuel', 'Fire burns much hotter', 420, t => t.burn = 9), up('White heat', '+4 damage', 1700, t => t.dmg += 4), up('Dragon heart', '+18 damage, burns for 60 a second', 6400, t => { t.dmg += 18; t.burn = 60; })]],
+    ['Spread', [up('Long nozzle', 'More range', 200, t => t.range += 0.8), up('Wide nozzle', 'Wider flame', 320, t => t.cone = 0.7), up('Smoke lights', 'Sees veiled enemies, more range', 1200, t => { t.sees = 1; t.range += 0.9; }), up('Ring of fire', 'Burns all the way around', 5200, t => { t.cone = 3.2; t.dmg += 7; })]]] },
+  tar: { name: 'Slick Thrower', role: 'Lobs sticky puddles that slow the road.', cost: 280, range: 6.5, rate: 3.4, dmg: 1, kind: 'cold', glob: 1, pool: { r: 1.5, t: 5, slow: 0.45, dot: 0 }, size: 0.9, branches: [
+    ['Stick', [up('Bigger puddles', 'Puddles cover more road', 180, t => t.pool.r += 0.5), up('Thick mix', 'Slows by 60%', 340, t => t.pool.slow = 0.6), up('Glue trap', 'Slows by 80%, lasts longer', 1400, t => { t.pool.slow = 0.8; t.pool.t = 8; }), up('Quicksand', 'Huge puddles, slows by 90%', 4800, t => { t.pool.slow = 0.9; t.pool.r += 1; })]],
+    ['Acid', [up('Sour mix', 'Puddles sting for 3 a second', 220, t => t.pool.dot = 3), up('Quick pump', 'Throws 40% faster', 360, t => t.rate *= 0.62), up('Acid bath', 'Melts plating, 18 a second', 1600, t => { t.pool.dot = 18; t.pool.strip = 1; }), up('Toxic flood', '110 damage a second', 6200, t => { t.pool.dot = 110; t.pool.r += 0.5; })]]] },
+  mine: { name: 'Burr Layer', role: 'Drops mines on the road, even before a wave.', cost: 420, range: 4.6, rate: 2.6, dmg: 9, kind: 'blast', mine: 1, cap: 12, splash: 1.1, size: 0.9, branches: [
+    ['Supply', [up('Faster belt', 'Drops mines 40% faster', 240, t => t.rate *= 0.62), up('Deep pockets', 'Keeps 24 mines on the road', 320, t => t.cap = 24), up('Twin belts', 'Two mines at a time', 1500, t => { t.double = 1; t.cap = 36; }), up('Carpet layer', 'Three times as fast', 5200, t => { t.rate *= 0.33; t.cap = 60; })]],
+    ['Charge', [up('Hot core', '+9 damage', 260, t => t.dmg += 9), up('Wide burst', 'Bigger blasts', 380, t => t.splash += 0.6), up('Shock mines', 'Stuns, +30 damage', 1800, t => { t.stun = 0.6; t.dmg += 30; }), up('Sun mines', '+220 damage', 6800, t => { t.dmg += 220; t.splash += 0.6; })]]] },
+  echo: { name: 'Echo Drum', role: 'Sound waves that hit everything and unmask veils.', cost: 500, range: 4.2, rate: 1.9, dmg: 3, kind: 'rail', wave: 1, sees: 1, size: 0.95, branches: [
+    ['Volume', [up('Louder', '+2 damage', 260, t => t.dmg += 2), up('Stadium set', 'More range', 380, t => t.range += 1.1), up('Bass drop', 'Stuns, +8 damage', 1700, t => { t.stun = 0.25; t.dmg += 8; }), up('Final chorus', '+55 damage', 6600, t => { t.dmg += 55; t.range += 1; })]],
+    ['Rhythm', [up('Up tempo', 'Beats 30% faster', 240, t => t.rate *= 0.74), up('Long echo', 'Unmasked veils stay visible', 320, t => t.unmask = 1), up('Push beat', 'Every beat shoves enemies back', 1900, t => t.shove = 0.5), up('Double time', 'Beats twice as fast', 6000, t => { t.rate *= 0.5; t.dmg += 9; t.shove = 0.6; })]]] },
+  magnet: { name: 'Tug Crane', role: 'Grabs the strongest and drags them back.', cost: 480, range: 5.6, rate: 4.6, dmg: 6, kind: 'rail', tug: 5, grab: 1, size: 0.95, target: 'strong', branches: [
+    ['Pull', [up('Heavy coil', 'Drags them further', 260, t => t.tug += 3), up('Wide field', 'Grabs 3 at once', 480, t => t.grab = 3), up('Hard yank', 'Grabs 6, much further', 2100, t => { t.grab = 6; t.tug += 5; }), up('Back to the gate', 'Drags 10 almost to the start', 7200, t => { t.grab = 10; t.tug = 40; })]],
+    ['Crush', [up('Bent metal', '+16 damage', 280, t => t.dmg += 16), up('Quick reset', 'Pulls 35% sooner', 420, t => t.rate *= 0.66), up('Peel', 'Rips off plating, +60 damage', 1900, t => { t.strip = 1; t.dmg += 60; }), up('Car crusher', '+420 damage', 7000, t => t.dmg += 420)]]] },
+  scrap: { name: 'Salvage Yard', role: 'Enemies scrapped nearby pay extra.', cost: 640, range: 5, rate: 9, dmg: 0, kind: 'none', salvage: 0.3, size: 1, branches: [
+    ['Haul', [up('Big magnets', 'Pays 50% extra', 380, t => t.salvage = 0.5), up('Long arms', 'More range', 420, t => t.range += 1.3), up('Smelter', 'Pays double', 2200, t => t.salvage = 1), up('Gold rush', 'Pays triple', 8200, t => { t.salvage = 2; t.range += 1; })]],
+    ['Trade', [up('Steady buyers', '+40 credits a wave', 320, t => t.income += 40), up('Core plating', 'Repairs the core by 1 a wave', 360, t => t.heal = 1), up('Bulk deals', '+260 credits a wave', 2300, t => t.income += 260), up('Black market', '+1,000 credits a wave', 8600, t => t.income += 1000)]]] },
+  helio: { name: 'Helio Dish', role: 'A sun beam that gets hotter the longer it holds.', cost: 620, range: 6.4, rate: 0.12, dmg: 0.7, kind: 'energy', ramp: 4, size: 1, target: 'strong', branches: [
+    ['Focus', [up('Polished mirror', 'Heats up to 7 times', 340, t => t.ramp = 7), up('Tight lens', 'Double damage', 560, t => t.dmg *= 2), up('Noon', 'Heats up to 16 times', 2400, t => t.ramp = 16), up('Supernova', 'Six times the damage', 8200, t => t.dmg *= 6)]],
+    ['Split', [up('Tall mount', 'More range', 260, t => t.range += 1.4), up('Second beam', 'Burns 2 enemies at once', 640, t => t.beams = 2), up('White light', 'Now hurts prism, 3 beams', 2300, t => { t.kind = 'rail'; t.beams = 3; }), up('Sunburst', '8 beams, double damage', 7600, t => { t.beams = 8; t.dmg *= 2; })]]] },
+  nano: { name: 'Nanite Hive', role: 'Tiny eaters that jump to the next enemy.', cost: 580, range: 5.4, rate: 1.5, dmg: 1, kind: 'rail', nano: 4, nanoT: 5, jump: 2, size: 0.92, target: 'fresh', branches: [
+    ['Swarm', [up('Hungry', 'Eats 8 a second', 300, t => t.nano = 8), up('Spread out', 'Jumps to 4 when one falls', 480, t => t.jump = 4), up('Frenzy', 'Eats 26 a second', 2100, t => t.nano = 26), up('Grey tide', 'Eats 130 a second, jumps to 8', 7800, t => { t.nano = 130; t.jump = 8; })]],
+    ['Breed', [up('Fast hatch', 'Launches 40% faster', 280, t => t.rate *= 0.62), up('Sixth sense', 'Sees veiled enemies, more range', 420, t => { t.sees = 1; t.range += 1; }), up('Plate eaters', 'Eats plating, lasts longer', 1700, t => { t.strip = 1; t.nanoT = 9; t.nano += 5; }), up('Twin queens', 'Launches at 4 at once', 6600, t => { t.multi = 4; t.nano += 22; })]]] },
+  silo: { name: 'Hail Rack', role: 'Salvos of missiles that never miss.', cost: 920, range: 11, rate: 3.4, dmg: 7, kind: 'blast', salvo: 4, splash: 0.9, size: 1.1, branches: [
+    ['Barrage', [up('Six pack', 'Fires 6 missiles', 480, t => t.salvo = 6), up('Hot swap', 'Fires 30% faster', 640, t => t.rate *= 0.72), up('Full rack', 'Fires 12 missiles', 2900, t => { t.salvo = 12; t.dmg += 4; }), up('Hailstorm', 'Fires 24 missiles', 9400, t => { t.salvo = 24; t.dmg += 16; })]],
+    ['Warhead', [up('Big charge', '+8 damage', 440, t => t.dmg += 8), up('Seeker eyes', 'Sees veiled enemies', 460, t => t.sees = 1), up('Bunker heads', '+45 damage, bigger blasts', 3000, t => { t.dmg += 45; t.splash += 0.5; }), up('Doorbell', '+260 damage, triple to bosses', 9800, t => { t.dmg += 260; t.boss = 3; })]]] },
+  well: { name: 'Gravity Well', role: 'Opens a hole that swallows a stretch of road.', cost: 1500, range: 7, rate: 11, dmg: 3, kind: 'rail', well: { r: 2.6, t: 2.6, dot: 8 }, size: 1.05, branches: [
+    ['Pull', [up('Heavier', 'Holds them longer', 700, t => t.well.t += 1), up('Wider', 'Reaches further', 900, t => t.well.r += 0.9), up('Deep hole', 'Opens 35% sooner', 3600, t => { t.rate *= 0.65; t.well.t += 0.6; }), up('Event horizon', 'Holds for 8 seconds', 11000, t => { t.well.t = 8; t.well.r += 1; })]],
+    ['Crush', [up('Pressure', '30 damage a second', 700, t => t.well.dot = 30), up('Long reach', 'More range', 700, t => t.range += 2.4), up('Collapse', '160 damage a second', 4000, t => t.well.dot = 160), up('Dead star', '1,100 damage a second', 12500, t => t.well.dot = 1100)]]] },
+  orbit: { name: 'Orbital Uplink', role: 'Calls a beam from space that walks the road.', cost: 2400, range: 99, rate: 13, dmg: 30, kind: 'rail', orbit: { r: 1.5, t: 3, v: 5 }, sees: 1, size: 1.1, branches: [
+    ['Beam', [up('Warm up', '+20 damage', 1200, t => t.dmg += 20), up('Wide beam', 'Beam is 50% wider', 1500, t => t.orbit.r += 0.75), up('Red line', '+130 damage', 6000, t => t.dmg += 130), up('Judgement', '+900 damage', 18000, t => { t.dmg += 900; t.orbit.r += 0.5; })]],
+    ['Uplink', [up('Clear sky', 'Fires 25% sooner', 1100, t => t.rate *= 0.75), up('Longer pass', 'Beam lasts 2 seconds more', 1500, t => t.orbit.t += 2), up('Second satellite', 'Two beams at once', 6500, t => t.sats = 2), up('Full network', 'Four beams, fires twice as often', 17000, t => { t.sats = 4; t.rate *= 0.5; })]]] },
 };
-export const ORDER = Object.keys(TOWERS);
+// The road to unlocks. Everyone starts with three basic towers; each level after that gives a point that opens any one tower.
+export const ORDER = ['pulse', 'cryo', 'mortar', 'arc', 'saw', 'dynamo', 'flame', 'relay', 'tar', 'lance', 'mine', 'echo', 'kestrel', 'magnet', 'scrap', 'helio', 'nano', 'silo', 'well', 'orbit'];
+export const STARTERS = 3, TOP = ORDER.length - STARTERS + 1; // the level that gives the last point
+export const GROUPS = { guns: 'Guns', area: 'Area', control: 'Control', support: 'Support' };
+const GR = { guns: 'pulse saw lance kestrel silo helio', area: 'mortar arc flame mine echo nano orbit', control: 'cryo tar magnet well', support: 'relay dynamo scrap' };
+export const groupOf = id => Object.keys(GR).find(g => GR[g].split(' ').includes(id));
+export const HERO_LEVEL = { vesper: 1, brick: 3, odette: 8 };
+export const xpFor = l => l <= 1 ? 0 : Math.round((l - 1) * (260 + (l - 2) * 130) / 10) * 10; // XP needed in all to be level l
+export const levelOf = xp => { let l = 1; while (l < 40 && xp >= xpFor(l + 1)) l++; return l; };
+export const LEVEL_XP = { easy: 1, normal: 1.4, hard: 1.9, last: 2.2 };
+export const waveXp = (n, level) => Math.round((10 + n * 2) * LEVEL_XP[level]), winXp = level => Math.round(300 * LEVEL_XP[level]);
 
 // One commander each. They level up on their own as waves pass.
 export const COMMANDERS = {
@@ -64,16 +110,43 @@ export const SELL = 0.75;
 export const TARGETS = { first: 'First', last: 'Last', close: 'Closest', strong: 'Strongest' };
 
 // Maps are 44 by 28. paths: road points. decks: high ground [x, z, radius], +20% range. blocks: scenery you can't build on.
+// tunnels: [path, from, to] in steps along the road where nothing can be targeted.
+const M = (id, name, tag, lvl, theme, about, paths, decks, blocks, tunnels) => ({ id, name, tag, lvl, theme, about, paths, decks, blocks, tunnels });
 export const MAPS = [
-  { id: 'skyport', name: 'Skyport Nine', tag: 'Easy', theme: 'sky', about: 'One long road over the landing decks. A good first map.',
-    paths: [[[-25, -8], [-16, -8], [-10, -7], [-8, -1], [-12, 5], [-8, 10], [-1, 9], [1, 3], [-1, -4], [3, -9.5], [10, -9], [12, -3], [8, 2], [10, 8], [16, 8.5], [19, 4]]],
-    decks: [[-15, -2, 1.7], [4.6, -3.4, 1.9], [4.5, 6.6, 1.7]], blocks: [[-17.5, 10.5, 2.3], [17.5, -9.5, 2.4], [-3.6, -10.6, 1.6]] },
-  { id: 'glasshouse', name: 'The Glasshouse', tag: 'Medium', theme: 'dome', about: 'A garden dome at night. The road crosses itself, so one spot can cover it twice.',
-    paths: [[[-25, 8], [-15, 8], [-9, 4], [-3, -3], [3, -9], [10, -10], [15, -5], [12, 1], [4, 2], [-4, 2.5], [-13, -1], [-15, -8], [-8, -11], [-2, -8.5], [3, -2], [7, 7], [14, 9.5], [19, 6]]],
-    decks: [[-8.6, -5.2, 1.8], [8.6, -4.4, 1.8]], blocks: [[-2.5, 9, 2.8], [18, -10, 2.2], [-19.5, 1.5, 1.6]] },
-  { id: 'ember', name: 'Ember Works', tag: 'Hard', theme: 'ember', about: 'Two roads through a foundry. Both end at the same core.',
-    paths: [[[-25, -9], [-14, -9.5], [-9, -5], [-13, -1], [-6, 1], [-2, -4], [2, -9.5], [10, -9], [12, -3.5], [17, -1], [19.5, 0]], [[-25, 9], [-17, 9.5], [-12, 5.5], [-5, 6], [-3, 10.5], [4, 10], [5, 4], [10, 2.5], [13, 7], [18, 5], [19.5, 0]]],
-    decks: [[1.5, 0.4, 1.9], [-17.6, 1.6, 1.6]], blocks: [[-6.5, -10.8, 1.8], [18, -9.5, 2.4], [10, 11, 1.7]] },
+  M('skyport', 'Skyport Nine', 'Easy', 1, 'sky', 'One long road over the landing decks. A good first map.',
+    [[[-25, -8], [-16, -8], [-10, -7], [-8, -1], [-12, 5], [-8, 10], [-1, 9], [1, 3], [-1, -4], [3, -9.5], [10, -9], [12, -3], [8, 2], [10, 8], [16, 8.5], [19, 4]]], [[-15, -2, 1.7], [4.6, -3.4, 1.9], [4.5, 6.6, 1.7]], [[-17.5, 10.5, 2.3], [17.5, -9.5, 2.4], [-3.6, -10.6, 1.6]]),
+  M('canyon', 'Copper Canyon', 'Easy', 1, 'canyon', 'A wide desert loop with plenty of room to build.',
+    [[[-25, 6], [-17, 7], [-13, 2], [-15, -5], [-9, -9.5], [-2, -7], [0, -1], [-4, 4], [-1, 9.5], [7, 10], [12, 6], [9, 0], [11, -7], [17, -8.5], [19, -3]]], [[-8.6, -2.6, 1.9], [5.2, 4.6, 1.8], [4.6, -7.4, 1.7]], [[-19.5, -10, 2.2], [17.6, 9.8, 2.4], [-9, 10.4, 1.8]]),
+  M('pier', 'Tidepool Pier', 'Easy', 1, 'beach', 'A boardwalk by the sea. Two long straights, two tight bends.',
+    [[[-25, -9], [-14, -9.5], [0, -9], [12, -9.5], [17, -5], [12, -1], [0, -0.5], [-11, -1], [-16, 3.5], [-11, 8], [0, 8], [11, 8.5], [18, 7]]], [[-4, -5, 1.6], [6, 4, 1.7]], [[-18.5, -4.4, 1.7], [-18.8, 10.8, 2], [18.6, 1.6, 1.6]]),
+  M('farm', 'Windmill Fields', 'Easy', 2, 'farm', 'Sunny farmland. The road circles the big barn.',
+    [[[-25, 0], [-17, 0], [-12, -4], [-8, -9.5], [0, -10], [7, -7.5], [8.5, 0], [4, 6], [-3, 7.5], [-9, 4.5], [-15, 8], [-11, 11.4], [0, 11.6], [11, 10.8], [16, 5], [19, 0]]], [[-15, -8.4, 1.8], [13, -5, 1.9]], [[0, -1.5, 3.4], [18.4, -10.4, 2], [-19.6, 5, 1.6]]),
+  M('frost', 'Frostline Station', 'Easy', 3, 'snow', 'A research base in the snow with long sight lines.',
+    [[[-8, -17], [-9, -9], [-16, -5], [-17, 3], [-10, 7], [-3, 3], [-2, -4], [4, -9], [11, -7], [12, 0], [6, 5], [7, 10.5], [14, 10.5], [19, 7]]], [[-10.6, 0.6, 1.9], [5, -1.8, 2]], [[-17.4, -10.6, 2.3], [18.4, -8.8, 2.2], [-3.4, 10.4, 2]]),
+  M('lantern', 'Lantern Terraces', 'Medium', 4, 'lantern', 'Tea terraces at dusk. The road folds back on itself.',
+    [[[25, -10], [14, -10], [0, -10.4], [-13, -10], [-18, -6], [-13, -3.6], [0, -4], [11, -3.6], [15.5, 0.8], [11, 4.4], [-1, 4], [-12, 4.4], [-16, 8], [-11, 11], [0, 10.8], [9, 11], [15, 9]]], [[-2, 0.1, 1.7], [-18.6, 1, 1.6]], [[19.4, -4.6, 1.7], [19.2, 4.4, 1.7], [5, 7.6, 1.2]]),
+  M('neon', 'Neon Crossing', 'Hard', 5, 'neon', 'A rainy street corner. Two roads cross in the middle.',
+    [[[-25, -6], [-14, -6.5], [-7, -3], [0, 0.4], [7, 5], [13, 8.5], [18, 4], [19, 0]], [[-25, 7], [-15, 7.5], [-7, 4.4], [0, 0.4], [6, -5], [12, -8.5], [18, -4.6], [19, 0]]], [[-1, -6.6, 1.9], [0, 7.6, 1.9], [11.6, 0, 2]], [[-17.4, 0.4, 2.3], [-10.6, -11, 1.8], [-9, 11.2, 1.8], [19.2, 11, 1.6]]),
+  M('ruins', 'Moss Ruins', 'Medium', 6, 'jungle', 'An old temple. Enemies vanish while they pass under it.',
+    [[[-25, 9], [-17, 9.6], [-13, 4], [-16, -3], [-10, -8], [-3, -6], [0, 0], [4, 6], [11, 8], [15, 3], [11, -3], [14, -9], [19, -6]]], [[-9.4, 0.2, 1.8], [5.6, 0.6, 1.8], [-5.6, 8.6, 1.8]], [[4.4, -9.4, 2.4], [-19.4, -9.6, 1.9], [18.6, 9.6, 2]], [[0, 0.44, 0.54]]),
+  M('lunar', 'Lunar Relay', 'Medium', 7, 'moon', 'Low ground between craters. The road runs around the rim.',
+    [[[-25, -3], [-17, -4], [-13, -10], [-5, -11], [0, -6], [-4, 0], [-11, 2], [-13, 8], [-6, 11], [2, 9], [5, 3], [8, -4], [14, -7], [18, -2], [15, 4], [17, 9.4]]], [[-8.2, -6, 1.8], [-3.2, 5.4, 1.8], [12, -1, 1.9]], [[7.4, -10.6, 2.2], [9.8, 8.6, 2.4], [-19.4, 7.6, 2.2]]),
+  M('glasshouse', 'The Glasshouse', 'Medium', 8, 'dome', 'A garden dome at night. The road crosses itself, so one spot can cover it twice.',
+    [[[-25, 8], [-15, 8], [-9, 4], [-3, -3], [3, -9], [10, -10], [15, -5], [12, 1], [4, 2], [-4, 2.5], [-13, -1], [-15, -8], [-8, -11], [-2, -8.5], [3, -2], [7, 7], [14, 9.5], [19, 6]]], [[-8.6, -5.2, 1.8], [8.6, -4.4, 1.8]], [[-2.5, 9, 2.8], [18, -10, 2.2], [-19.5, 1.5, 1.6]]),
+  M('coral', 'Coral Dome', 'Medium', 9, 'coral', 'Under the sea. A long S through the reef.',
+    [[[-12, -17], [-13, -9], [-18, -3], [-14, 4], [-7, 3], [-5, -5], [1, -10], [8, -8], [8, -1], [2, 4], [4, 10.6], [12, 10], [15, 3], [18.6, -3]]], [[-10, -2.4, 1.8], [3, -4, 1.8], [9.4, 5, 1.7]], [[-7, 9.6, 2.5], [15.4, -9.6, 2.3], [-19.4, 10, 1.8]]),
+  M('salt', 'Mirror Flats', 'Hard', 10, 'salt', 'A shallow salt lake at sunrise. One short, straight run.',
+    [[[-25, 2], [-16, 2], [-9, -4], [-1, -4.4], [4, 2], [11, 4], [19, 0]]], [[-3, 1.4, 1.9], [10, -2.6, 1.9]], [[-14, -9.6, 2.2], [6, 10, 2.4], [17.6, -9.6, 1.9]]),
+  M('hollow', 'Mushroom Hollow', 'Hard', 11, 'cave', 'A glowing cave with two tunnels to hide in.',
+    [[[-25, -8], [-16, -9], [-9, -6], [-7, 1], [-13, 5], [-10, 10], [-2, 9.6], [2, 3], [1, -5], [7, -10], [14, -7], [13, 0], [9, 5], [14, 9.6], [19, 6]]], [[-2.6, -1.4, 1.9], [6.4, 0.2, 1.7]], [[-17.4, 0, 2], [18.6, -10, 2], [4.4, 10.6, 1.9]], [[0, 0.17, 0.25], [0, 0.6, 0.69]]),
+  M('scrap', 'Scrapyard Nine', 'Hard', 12, 'scrap', 'Where the machines are born. Two gates, one core.',
+    [[[-25, -9], [-15, -9], [-10, -4.4], [-3, -6], [3, -10], [10, -8], [11, -2], [16, 0], [19.4, 0.6]], [[-9, 17], [-10, 10], [-16, 6], [-13, 1], [-6, 2], [-1, 7], [6, 9], [11, 5], [15, 3], [19.4, 0.6]]], [[-0.4, -0.8, 2], [-17.6, -3.6, 1.7]], [[4.4, 2.6, 2], [18.4, -8.6, 2.2], [17.6, 10, 2.2]]),
+  M('rift', 'Crystal Rift', 'Hard', 13, 'rift', 'Two roads weave around each other between giant crystals.',
+    [[[-25, -7], [-16, -7], [-9, -2], [-4, 5], [3, 7], [9, 2], [13, -5], [18.6, -7]], [[-25, 8], [-17, 8], [-10, 4], [-5, -4], [2, -8.6], [9, -8], [14, -9.6], [18.6, -7]]], [[1.6, -0.6, 2.1], [-16.4, 0.4, 1.8]], [[14.6, 7.6, 2.8], [-9.4, 10.6, 1.9], [-11, -10.8, 1.8]]),
+  M('ember', 'Ember Works', 'Hard', 14, 'ember', 'Two roads through a foundry. Both end at the same core.',
+    [[[-25, -9], [-14, -9.5], [-9, -5], [-13, -1], [-6, 1], [-2, -4], [2, -9.5], [10, -9], [12, -3.5], [17, -1], [19.5, 0]], [[-25, 9], [-17, 9.5], [-12, 5.5], [-5, 6], [-3, 10.5], [4, 10], [5, 4], [10, 2.5], [13, 7], [18, 5], [19.5, 0]]], [[1.5, 0.4, 1.9], [-17.6, 1.6, 1.6]], [[-6.5, -10.8, 1.8], [18, -9.5, 2.4], [10, 11, 1.7]]),
+  M('ring', 'Solar Ring', 'Expert', 15, 'orbit', 'A space station. Two roads spiral in on a core in the middle.',
+    [[[-25, -9], [-10, -11], [3, -10.5], [13, -7], [15, 0], [10, 5.5], [3, 4.5], [0, 0]], [[25, 9], [10, 11], [-3, 10.5], [-13, 7], [-15, 0], [-10, -5.5], [-3, -4.5], [0, 0]]], [[8, -1.4, 2], [-8, 1.4, 2]], [[19.4, -9.6, 2.2], [-19.4, 9.6, 2.2]]),
 ];
 
 // Waves: [enemy, how many, seconds between, start delay]
@@ -93,3 +166,7 @@ export function wave(n, total) { // n starts at 1
 }
 export const toughness = n => n <= 20 ? 1 : n <= 30 ? 1 + (n - 20) * 0.05 : 1.5 * 1.09 ** (n - 30);
 export const waveBonus = n => 90 + n * 9;
+// Two-road maps where one player has to cover both roads start with a bit more money.
+const PURSE = { neon: 1.35, scrap: 1.35, ember: 1.2, rift: 1.2 }; for (const m of MAPS) if (PURSE[m.id]) m.purse = PURSE[m.id];
+// The same maps have the shortest looks at a boss, so bosses there have less health.
+export const BOSS = { neon: 0.6, scrap: 0.55, ember: 0.7, rift: 0.65 }; for (const m of MAPS) if (BOSS[m.id]) m.boss = BOSS[m.id];

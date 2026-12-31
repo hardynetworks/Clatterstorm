@@ -1,6 +1,6 @@
 import { Room, updateLobby, type AuthContext, type Client } from '@colyseus/core';
 import {
-  Bot, CHECK_EVERY, COLORS, EXTRAS, MAX_PLAYERS, STEP, Sim, apply, check, cleanLoad, cleanOrder, cleanSettings, dump, mapIndex, summary, unlocked,
+  Bot, CHECK_EVERY, COLORS, MAPS, MAX_PLAYERS, STEP, Sim, TOWERS, apply, botKit, check, cleanLoad, cleanOrder, cleanSettings, dump, levelOf, mapIndex, openTowers, summary, unlocked,
   type Load, type Order, type Settings,
 } from '@clatterstorm/rules';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -109,7 +109,7 @@ export class BattleRoom extends Room {
     if (c && this.sim) {
       const i = this.crew.indexOf(c), was = c.name; if (c.id !== player.id) c.since = this.count(i);
       Object.assign(c, { id: player.id, name, awayAt: 0, left: false, waves: c.id === player.id ? c.waves : 0 }); seat.color = c.color; if (!this.sim.pl[i].hero) c.load = load; else c.load = { ...load, commander: c.load.commander };
-      this.log(['who', i, name, c.load.commander]); this.system(was === name ? `${name} is back.` : `${name} takes over from ${was}.`);
+      this.log(['who', i, name, c.load.commander]); this.kits(); this.system(was === name ? `${name} is back.` : `${name} takes over from ${was}.`);
     } else this.system(`${name} joined.`);
   }
   private count(i: number) { const p = this.sim!.pl[i]; return { waves: 0, kills: p.kills, damage: p.dealt }; }
@@ -149,7 +149,9 @@ export class BattleRoom extends Room {
   private mine(client: Client, fn: (s: Seat) => void) { const s = this.seatOf(client); if (s) fn(s); }
   private hostOnly(client: Client, fn: () => void) { if (this.seatOf(client)?.id !== this.hostId || !this.hostId) return client.send('error', 'Only the host can do that'); fn(); }
   /** Maps anyone at the table has earned. */
-  private maps() { const s = new Set<string>(['skyport']); for (const p of this.seats) for (const id of unlocked(progress.get(p.id))) s.add(id); return EXTRAS.filter(e => e.kind === 'map' && s.has(e.id)).map(e => e.id).concat('skyport'); }
+  private maps() { const s = new Set<string>(['skyport']); for (const p of this.seats) for (const id of unlocked(progress.get(p.id))) s.add(id); return MAPS.map(m => m.id).filter(id => s.has(id)); }
+  /** The computer builds with a player's own towers in their place, and with as many as the furthest player has in its own. */
+  private kits() { const n = Math.max(0, ...this.seats.map(s => progress.get(s.id).got.length)); this.crew.forEach((c, i) => { c.bot.only = c.id ? openTowers(progress.get(c.id)) : botKit(n, i); }); }
 
   private change(m: Partial<Settings>) {
     if (this.status !== 'waiting') return; const next = cleanSettings({ ...this.settings, ...(m && typeof m === 'object' ? m : {}) });
@@ -172,7 +174,7 @@ export class BattleRoom extends Room {
     const list = [...people.map(p => ({ id: p.id as string | null, name: p.name, color: p.color, load: p.load })), ...Array.from({ length: bots }, (_, i) => ({ id: null, name: BOT_NAMES[i], color: free[i], load: { commander: BOT_HEROES[i], skin: 'white' } }))];
     const o = { map: mapIndex(s.map), level: s.level, areas: s.areas, wallet: s.wallet, seed: randomInt(1, 1e9), players: list.map(p => ({ name: p.name, commander: p.load.commander })) };
     this.opts = o; const sim = this.sim = new Sim(o); this.crew = list.map((p, i) => ({ ...p, load: { ...p.load }, bot: new Bot(sim, i, m => this.take(m)), awayAt: 0, left: false, since: { waves: 0, kills: 0, damage: 0 }, waves: 0 }));
-    this.battleNo++; this.n = this.seq = 0; this.crewKills = 0; this.orders = []; this.checks = []; this.owed = 0; this.speed = 1; this.paused = false; this.autoIn = 0; this.matchId = randomUUID(); this.startedAt = Date.now(); this.run = 'main'; this.status = 'playing'; this.push();
+    this.kits(); this.battleNo++; this.n = this.seq = 0; this.crewKills = 0; this.orders = []; this.checks = []; this.owed = 0; this.speed = 1; this.paused = false; this.autoIn = 0; this.matchId = randomUUID(); this.startedAt = Date.now(); this.run = 'main'; this.status = 'playing'; this.push();
     this.lastRun = performance.now(); this.setSimulationInterval(() => this.tick(), 50);
   }
 
@@ -182,7 +184,7 @@ export class BattleRoom extends Room {
 
   private order(client: Client, raw: unknown) {
     const seat = this.seatOf(client), i = this.crew.findIndex(c => c.id === seat?.id); if (!seat || i < 0 || this.status !== 'playing') return;
-    const m = cleanOrder(i, raw); if (!m) return; const r = this.take(m); if (r) client.send('no', r); else this.flush();
+    const m = cleanOrder(i, raw); if (!m) return; if (m[0] === 'place' && Object.hasOwn(TOWERS, m[2]) && !openTowers(progress.get(seat.id)).includes(m[2])) return client.send('no', 'Open that tower first'); const r = this.take(m); if (r) client.send('no', r); else this.flush();
   }
 
   private tick() {
@@ -210,7 +212,7 @@ export class BattleRoom extends Room {
   /** Everyone at the table helped scrap those machines, so everyone gets the crew's count. */
   private held() {
     const sim = this.sim!, k = sim.kills - this.crewKills; this.crewKills = sim.kills; this.autoIn = AUTO_GAP;
-    for (const { c } of this.people()) { c.waves++; this.earn(c, () => progress.held(c.id!, c.name, sim.wave, k)); } void this.publishMeta();
+    for (const { c } of this.people()) { c.waves++; this.earn(c, () => progress.held(c.id!, c.name, sim.wave, this.settings.level, k)); } this.kits(); void this.publishMeta();
   }
   /** Save progress and tell the player about anything new. */
   private earn(c: Crew, fn: () => void) {
@@ -242,7 +244,7 @@ export class BattleRoom extends Room {
     if (this.status === 'waiting' && this.seats.length && !this.maps().includes(this.settings.map)) this.settings.map = 'skyport'; // whoever had that map open left
     const s = this.settings, info = {
       roomId: this.roomId, status: this.status, hostId: this.hostId, settings: s, summary: summary(s), maps: this.maps(), watching: this.spectators.size, speed: this.speed, auto: this.auto, paused: this.paused,
-      seats: this.seats.map(p => ({ id: p.id, name: p.name, color: p.color, load: p.load, ready: p.ready, connected: p.connected, host: p.id === this.hostId })),
+      seats: this.seats.map(p => ({ id: p.id, name: p.name, color: p.color, load: p.load, ready: p.ready, connected: p.connected, level: levelOf(progress.get(p.id).xp), host: p.id === this.hostId })),
       battle: this.sim ? { no: this.battleNo, crew: this.crew.map(c => ({ id: c.left ? null : c.id, name: c.name, color: c.color, load: c.load })) } : null,
     };
     for (const c of this.clients) { const seat = this.seatOf(c); c.send('table', { ...info, you: seat?.id ?? null, solo: this.clients.length === 1 && this.seats.length === 1 }); }

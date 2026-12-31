@@ -1,11 +1,11 @@
-import { freshProgress, levelRank, type Progress } from '@clatterstorm/rules';
+import { levelOf, levelRank, upgradeProgress, waveXp, whyNot, winXp, type Progress } from '@clatterstorm/rules';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
 
-export interface Row { id: string; name: string; wins: number; best: number; waves: number; kills: number }
+export interface Row { id: string; name: string; level: number; wins: number; best: number; waves: number; kills: number }
 
-/** What each player has earned: waves held, machines scrapped, best wave, wins by map. Kept in DATA_DIR/progress.json. */
+/** What each player has earned: XP, opened towers, waves held, machines scrapped, best wave, wins by map. Kept in DATA_DIR/progress.json. */
 class Store {
   private data: Record<string, Progress & { name: string }> | null = null;
   private file() { return path.join(config.dataDir, 'progress.json'); }
@@ -16,18 +16,20 @@ class Store {
     }
     return (this.data ??= {});
   }
-  get(id: string): Progress { const all = this.load(), p = Object.hasOwn(all, id) ? all[id] : null; return { ...freshProgress(), ...p }; }
+  get(id: string): Progress { const all = this.load(), p = Object.hasOwn(all, id) ? all[id] : null; return upgradeProgress(p); }
   private put(id: string, name: string, p: Progress) {
     const all = this.load(); all[id] = { ...p, name };
     fs.mkdirSync(config.dataDir, { recursive: true }); fs.writeFileSync(this.file() + '.tmp', JSON.stringify(all)); fs.renameSync(this.file() + '.tmp', this.file());
   }
   /** One wave held: counted right away, so nothing is lost if a game is cut short. */
-  held(id: string, name: string, wave: number, kills: number) { const p = this.get(id); p.waves++; p.kills += kills; p.best = Math.max(p.best, wave); this.put(id, name, p); }
+  held(id: string, name: string, wave: number, level: string, kills: number) { const p = this.get(id); p.xp += waveXp(wave, level); p.waves++; p.kills += kills; p.best = Math.max(p.best, wave); this.put(id, name, p); }
   /** A battle ended. */
   ended(id: string, name: string, o: { won: boolean; map: string; level: string; kills: number }) {
-    const p = this.get(id); p.games++; p.kills += o.kills; if (o.won) { p.wins++; p.won = { ...p.won, [o.map]: Math.max(p.won[o.map] ?? 0, levelRank(o.level)) }; } this.put(id, name, p);
+    const p = this.get(id); p.games++; p.kills += o.kills; if (o.won) { p.wins++; p.xp += winXp(o.level); p.won = { ...p.won, [o.map]: Math.max(p.won[o.map] ?? 0, levelRank(o.level)) }; } this.put(id, name, p);
   }
-  board(): Row[] { return Object.entries(this.load()).map(([id, p]) => ({ id, name: p.name, wins: p.wins, best: p.best, waves: p.waves, kills: p.kills })).sort((a, b) => b.wins - a.wins || b.best - a.best || b.kills - a.kills).slice(0, 50); }
+  /** Spend a point on a tower. Returns what went wrong, or null. */
+  open(id: string, name: string, tower: string) { const p = this.get(id), no = whyNot(p, tower); if (no) return no; this.put(id, name, { ...p, got: [...p.got, tower] }); return null; }
+  board(): Row[] { return Object.keys(this.load()).map(id => ({ id, p: this.get(id) as Progress & { name: string } })).map(({ id, p }) => ({ id, name: p.name, level: levelOf(p.xp), wins: p.wins, best: p.best, waves: p.waves, kills: p.kills })).sort((a, b) => b.wins - a.wins || b.best - a.best || b.kills - a.kills).slice(0, 50); }
   /** For tests. */
   forget() { this.data = null; }
 }

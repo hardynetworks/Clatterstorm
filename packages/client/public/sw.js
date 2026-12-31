@@ -1,6 +1,6 @@
 // Minimal service worker: makes the game installable and caches the app shell.
 // Game data always comes live from the server; nothing about a battle is cached.
-const CACHE = 'clatterstorm-v1';
+const CACHE = 'clatterstorm-v2';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.webmanifest', './art/icon-512.png', './art/logo.png'])));
