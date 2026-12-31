@@ -214,7 +214,7 @@ document.addEventListener('click', e => {
   snd.play('ui', { gain: 0.6 }); acts[a]?.();
 });
 const acts = {
-  create: () => enter(() => net.create({ ...st.last, name: `${G.me.name}’s lobby` }, mine())), solo: () => enter(() => net.create({ ...st.last, bots: 0, name: `${G.me.name}’s lobby` }, mine())), leave, ready: () => send('ready', { ready: !G.t.seats.find(p => p.id === G.me.id)?.ready }),
+  create: () => enter(() => net.create({ ...st.last, name: `${G.me.name}’s lobby` }, mine())), solo: () => enter(() => net.create({ ...st.last, bots: 0, name: `${G.me.name}’s lobby` }, mine()), true), leave, ready: () => send('ready', { ready: !G.t.seats.find(p => p.id === G.me.id)?.ready }),
   start: () => { iPaused = false; closeSheet(); send('start'); }, lobby: () => { iPaused = false; closeSheet(); send('lobby'); }, endless: () => { closeSheet(); send('endless'); snd.tune(TUNE()); }, hold: () => { send('pause', { on: !fol.paused }); closeSheet(); },
   av: () => open('av'), avOpen: () => av.open(), guide: () => open('guide'), chat: () => open('chat'), pause: () => open('menu'), close: () => { closeSheet(); if (sim?.over) results(); }, friends: () => bridge.openLauncher('friends'), lmenu: () => bridge.openLauncher('menu'),
   wave: next, auto: () => send('auto', { on: !G.t.auto }), unsel: () => select(null), sell: () => { if (sel) { order('sell', sel.id); select(null); } }, surge: () => order('surge'), nobuild: cancel, dobuild: () => doBuild(),
